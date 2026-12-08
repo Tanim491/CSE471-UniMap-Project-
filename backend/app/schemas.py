@@ -103,6 +103,8 @@ class UniversityCreate(BaseModel):
     city_id: int | None = None
     website: str | None = None
     ranking: int | None = None
+    latitude: float | None = None
+    longitude: float | None = None
 
 
 class UniversityOut(UniversityCreate):
