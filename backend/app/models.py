@@ -86,6 +86,8 @@ class University(Base):
     city_id: Mapped[int | None] = mapped_column(ForeignKey("cities.id", ondelete="SET NULL"), nullable=True)
     website: Mapped[str | None] = mapped_column(String(255), nullable=True)
     ranking: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     last_verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     country: Mapped["Country"] = relationship("Country", back_populates="universities")
