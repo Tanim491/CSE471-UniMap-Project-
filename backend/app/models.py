@@ -240,3 +240,97 @@ class Alert(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     user: Mapped["User"] = relationship("User", back_populates="alerts")
+
+
+# ==============================================================================
+# 5. MENTOR MATCHING, SLOTS, SESSIONS, RATINGS & LABELED PAID SERVICES
+# ==============================================================================
+class MentorProfile(Base):
+    __tablename__ = "mentor_profiles"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    mentor_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
+    country: Mapped[str] = mapped_column(String(120), nullable=False)
+    university: Mapped[str] = mapped_column(String(200), nullable=False)
+    field: Mapped[str] = mapped_column(String(120), nullable=False)
+    degree_level: Mapped[str] = mapped_column(String(50), default="Masters", nullable=False)
+    background: Mapped[str] = mapped_column(Text, nullable=False)
+    bio: Mapped[str | None] = mapped_column(Text, nullable=True)
+    languages: Mapped[str | None] = mapped_column(String(120), default="English", nullable=True)
+    is_accepting_bookings: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    mentor: Mapped["User"] = relationship("User", foreign_keys=[mentor_id])
+
+
+class MentorSlot(Base):
+    __tablename__ = "mentor_slots"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    mentor_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    start_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    end_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    timezone_name: Mapped[str] = mapped_column(String(64), default="UTC", nullable=False)
+    topic: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    is_booked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    mentor: Mapped["User"] = relationship("User", foreign_keys=[mentor_id])
+
+
+class MentorBooking(Base):
+    __tablename__ = "mentor_bookings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    slot_id: Mapped[int] = mapped_column(ForeignKey("mentor_slots.id", ondelete="CASCADE"), nullable=False)
+    mentor_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False)  # pending | confirmed | rescheduled | cancelled | completed
+    scheduled_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    scheduled_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    applicant_country: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    applicant_field: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    applicant_degree_level: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    applicant_background: Mapped[str | None] = mapped_column(Text, nullable=True)
+    topic_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    mentor_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    calendar_provider: Mapped[str] = mapped_column(String(30), default="ics_fallback", nullable=False)
+    google_event_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    calendar_event_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    meeting_link: Mapped[str] = mapped_column(String(500), nullable=False)
+    ics_sequence: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    slot: Mapped["MentorSlot"] = relationship("MentorSlot", foreign_keys=[slot_id])
+    mentor: Mapped["User"] = relationship("User", foreign_keys=[mentor_id])
+    student: Mapped["User"] = relationship("User", foreign_keys=[student_id])
+    review: Mapped["MentorReview | None"] = relationship("MentorReview", back_populates="booking", uselist=False, cascade="all, delete-orphan")
+
+
+class MentorReview(Base):
+    __tablename__ = "mentor_reviews"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    booking_id: Mapped[int] = mapped_column(ForeignKey("mentor_bookings.id", ondelete="CASCADE"), unique=True, nullable=False)
+    mentor_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    rating: Mapped[int] = mapped_column(Integer, nullable=False)
+    feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
+    was_helpful: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    booking: Mapped["MentorBooking"] = relationship("MentorBooking", back_populates="review")
+
+
+class PaidService(Base):
+    __tablename__ = "paid_services"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    category: Mapped[str] = mapped_column(String(80), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    price_usd: Mapped[float] = mapped_column(Float, nullable=False)
+    badge_label: Mapped[str] = mapped_column(String(60), default="Labeled Paid Service", nullable=False)
+    cta_note: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)

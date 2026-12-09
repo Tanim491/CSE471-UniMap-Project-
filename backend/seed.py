@@ -10,6 +10,7 @@ University/program costs and UniMap Demo scholarships are illustrative
 project data, not verified current admission or funding offers.
 """
 
+from datetime import datetime, timedelta, timezone
 from app.database import Base, engine, SessionLocal
 from app.models import (
     User,
@@ -24,6 +25,9 @@ from app.models import (
     CountryTip,
     AdmissionOutcome,
     StudentShortlist,
+    MentorProfile,
+    MentorSlot,
+    PaidService,
 )
 from app.security import hash_password
 
@@ -739,7 +743,7 @@ def seed():
                 Scholarship(
                     country_id=germany.id,
                     name="DAAD EPOS Scholarship",
-                    degree_level=item.get("degree_level", "Masters"),
+                    degree_level="Masters",
                     amount=11208,
                     deadline="2026-08-31",
                     eligibility_criteria=(
@@ -890,6 +894,180 @@ def seed():
 
         db.commit()
 
+        # ---------------------------------------------------------
+        # 7. APPROVED MENTORS, MATCHING PROFILES & OPEN SLOTS
+        # ---------------------------------------------------------
+        approved_mentors = [
+            {
+                "email": "mentor.tum@unimap.edu",
+                "name": "Tahmid Hasan",
+                "university": "Technical University of Munich",
+                "program": "MSc Informatics",
+                "graduation_year": 2025,
+                "country": "Germany",
+                "field": "Computer Science",
+                "degree_level": "Masters",
+                "background": (
+                    "BSc in CSE from Bangladesh, 2 years software engineering experience, "
+                    "DAAD scholarship recipient, GPA 3.75, IELTS 7.5, German blocked account & visa experience."
+                ),
+                "bio": "Happy to give honest first-hand advice on TUM applications, Munich living costs, and student jobs.",
+                "languages": "English, Bengali, German",
+                "topics": ["TUM MSc Informatics & SOP tips", "Munich living cost & blocked account"],
+            },
+            {
+                "email": "mentor.toronto@unimap.edu",
+                "name": "Sarah Chen",
+                "university": "University of Toronto",
+                "program": "Master of Data Science",
+                "graduation_year": 2025,
+                "country": "Canada",
+                "field": "Data Science",
+                "degree_level": "Masters",
+                "background": (
+                    "BSc Statistics & CS, 3 years analytics industry experience, "
+                    "TA/RA funding guidance, Canadian study permit & co-op preparation."
+                ),
+                "bio": "Ask me about Canadian graduate admissions, Toronto rent reality, and part-time campus jobs.",
+                "languages": "English, Mandarin",
+                "topics": ["Data Science portfolio & admissions", "Canada study permit & funding"],
+            },
+            {
+                "email": "mentor.delft@unimap.edu",
+                "name": "Lucas van Dijk",
+                "university": "Delft University of Technology",
+                "program": "PhD in Computer Science",
+                "graduation_year": 2027,
+                "country": "Netherlands",
+                "field": "Artificial Intelligence",
+                "degree_level": "PhD",
+                "background": (
+                    "MSc AI graduate, direct European PhD researcher, "
+                    "research proposal writing, supervisor outreach, and Dutch housing tips."
+                ),
+                "bio": "Sharing transparent insights on funded PhD positions in Europe and TU Delft research culture.",
+                "languages": "English, Dutch",
+                "topics": ["Reaching out to PhD supervisors", "Research proposal & Delft life"],
+            },
+            {
+                "email": "mentor.ucl@unimap.edu",
+                "name": "Ananya Sen",
+                "university": "University College London",
+                "program": "BSc Computer Science",
+                "graduation_year": 2026,
+                "country": "United Kingdom",
+                "field": "Computer Science",
+                "degree_level": "Bachelor",
+                "background": (
+                    "International undergraduate applicant from South Asia, "
+                    "UCAS personal statement, A-Level/HSC transition, and UK student visa guidance."
+                ),
+                "bio": "Supporting undergraduate applicants navigating UK offers, London budgeting, and scholarships.",
+                "languages": "English, Bengali, Hindi",
+                "topics": ["UCAS & UK undergraduate applications", "London student budgeting"],
+            },
+        ]
+
+        base_day = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0) + timedelta(days=2)
+        for idx, m in enumerate(approved_mentors):
+            mentor_user = db.query(User).filter(User.email == m["email"]).first()
+            if not mentor_user:
+                mentor_user = User(
+                    name=m["name"],
+                    email=m["email"],
+                    institutional_email=m["email"],
+                    university=m["university"],
+                    program=m["program"],
+                    graduation_year=m["graduation_year"],
+                    password_hash=hash_password("Mentor123!"),
+                    role="mentor",
+                    mentor_status="approved",
+                    is_verified=True,
+                )
+                db.add(mentor_user)
+                db.flush()
+
+            profile = db.query(MentorProfile).filter(MentorProfile.mentor_id == mentor_user.id).first()
+            if not profile:
+                db.add(
+                    MentorProfile(
+                        mentor_id=mentor_user.id,
+                        country=m["country"],
+                        university=m["university"],
+                        field=m["field"],
+                        degree_level=m["degree_level"],
+                        background=m["background"],
+                        bio=m["bio"],
+                        languages=m["languages"],
+                        is_accepting_bookings=True,
+                    )
+                )
+
+            existing_future_slots = (
+                db.query(MentorSlot)
+                .filter(MentorSlot.mentor_id == mentor_user.id, MentorSlot.start_time > datetime.now(timezone.utc))
+                .count()
+            )
+            if existing_future_slots == 0:
+                for slot_offset, topic in enumerate(m["topics"]):
+                    slot_start = base_day + timedelta(days=slot_offset * 2, hours=10 + idx)
+                    slot_end = slot_start + timedelta(minutes=30)
+                    db.add(
+                        MentorSlot(
+                            mentor_id=mentor_user.id,
+                            start_time=slot_start,
+                            end_time=slot_end,
+                            timezone_name="UTC",
+                            topic=topic,
+                            is_booked=False,
+                        )
+                    )
+
+        # ---------------------------------------------------------
+        # 8. LABELED PAID SERVICES (Optional Deeper Support)
+        # ---------------------------------------------------------
+        paid_services = [
+            {
+                "title": "Deep SOP & Motivation Letter Review",
+                "category": "sop_review",
+                "description": (
+                    "Line-by-line structural and narrative editing on your Statement of Purpose "
+                    "with an admissions specialist after your free mentor chat."
+                ),
+                "price_usd": 49.0,
+                "badge_label": "Labeled Paid Service",
+                "cta_note": "Optional — basic first-hand mentor advice on Unimap is always $0.",
+            },
+            {
+                "title": "1-on-1 Mock Visa Interview & Document Audit",
+                "category": "visa_prep",
+                "description": (
+                    "Simulated embassy interview plus a full checklist audit of your proof-of-funds, "
+                    "sponsorship letters, and visa packet."
+                ),
+                "price_usd": 39.0,
+                "badge_label": "Labeled Paid Service",
+                "cta_note": "Optional — visa rules & peer Q&A remain free for every student.",
+            },
+            {
+                "title": "End-to-End Application Strategy Package (3 Universities)",
+                "category": "full_package",
+                "description": (
+                    "Dedicated advisor support across timeline tracking, CV/SOP polishing, "
+                    "and scholarship document assembly for up to 3 target universities."
+                ),
+                "price_usd": 129.0,
+                "badge_label": "Labeled Paid Service",
+                "cta_note": "Optional deeper support for applicants wanting hands-on review.",
+            },
+        ]
+        for svc in paid_services:
+            existing_svc = db.query(PaidService).filter(PaidService.title == svc["title"]).first()
+            if not existing_svc:
+                db.add(PaidService(**svc))
+
+        db.commit()
+
         # Print database summary.
         print("\n========== UNIMAP DATABASE SUMMARY ==========")
         print("Countries:", db.query(Country).count())
@@ -897,11 +1075,14 @@ def seed():
         print("Universities:", db.query(University).count())
         print("Programs:", db.query(Program).count())
         print("Scholarships:", db.query(Scholarship).count())
+        print("Approved Mentors:", db.query(MentorProfile).count())
+        print("Open Mentor Slots:", db.query(MentorSlot).filter(MentorSlot.is_booked.is_(False)).count())
         print("=============================================")
         print("\nSeed completed successfully!")
         print("Admin:   admin@unimap.edu / Admin123!")
         print("Student: student@unimap.edu / Student123!")
-        print("Mentor:  mentor@stanford.edu / Mentor123!")
+        print("Mentor (Pending):  mentor@stanford.edu / Mentor123!")
+        print("Mentor (Approved): mentor.tum@unimap.edu / Mentor123!")
 
     finally:
         db.close()

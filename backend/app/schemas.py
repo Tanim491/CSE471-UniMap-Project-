@@ -268,3 +268,143 @@ class ShortlistOut(BaseModel):
     status: str
     created_at: datetime
     model_config = {"from_attributes": True}
+
+
+# ==============================================================================
+# MENTOR MATCHING, SLOTS, SESSIONS, RATINGS & PAID SERVICES SCHEMAS
+# ==============================================================================
+class MentorProfileUpsert(BaseModel):
+    country: str = Field(..., min_length=2, max_length=120)
+    university: str = Field(..., min_length=2, max_length=200)
+    field: str = Field(..., min_length=2, max_length=120)
+    degree_level: str = Field(default="Masters", pattern="^(Bachelor|Masters|PhD)$")
+    background: str = Field(..., min_length=5, max_length=2000)
+    bio: str | None = Field(default=None, max_length=2000)
+    languages: str | None = Field(default="English", max_length=120)
+    is_accepting_bookings: bool = True
+
+
+class MentorProfileOut(MentorProfileUpsert):
+    id: int
+    mentor_id: int
+    updated_at: datetime
+    model_config = {"from_attributes": True}
+
+
+class MentorSlotCreate(BaseModel):
+    start_time: datetime
+    end_time: datetime
+    timezone_name: str = Field(default="UTC", max_length=64)
+    topic: str | None = Field(default=None, max_length=200)
+
+
+class MentorSlotOut(BaseModel):
+    id: int
+    mentor_id: int
+    start_time: datetime
+    end_time: datetime
+    timezone_name: str
+    topic: str | None = None
+    is_booked: bool
+    created_at: datetime
+    model_config = {"from_attributes": True}
+
+
+class MentorBookingCreate(BaseModel):
+    slot_id: int
+    applicant_country: str | None = Field(default=None, max_length=120)
+    applicant_field: str | None = Field(default=None, max_length=120)
+    applicant_degree_level: str | None = Field(default=None, max_length=50)
+    applicant_background: str | None = Field(default=None, max_length=2000)
+    topic_note: str | None = Field(default=None, max_length=1000)
+
+
+class MentorBookingReschedule(BaseModel):
+    new_start_time: datetime
+    new_end_time: datetime
+    mentor_note: str | None = Field(default=None, max_length=1000)
+
+
+class MentorBookingAction(BaseModel):
+    mentor_note: str | None = Field(default=None, max_length=1000)
+
+
+class MentorReviewCreate(BaseModel):
+    rating: int = Field(..., ge=1, le=5)
+    feedback: str | None = Field(default=None, max_length=1500)
+    was_helpful: bool = True
+
+
+class MentorReviewOut(BaseModel):
+    id: int
+    booking_id: int
+    mentor_id: int
+    student_id: int
+    rating: int
+    feedback: str | None = None
+    was_helpful: bool
+    created_at: datetime
+    model_config = {"from_attributes": True}
+
+
+class MentorBookingOut(BaseModel):
+    id: int
+    slot_id: int
+    mentor_id: int
+    student_id: int
+    mentor_name: str
+    mentor_university: str | None = None
+    mentor_country: str | None = None
+    mentor_field: str | None = None
+    student_name: str
+    student_email: str
+    status: str
+    scheduled_start: datetime
+    scheduled_end: datetime
+    applicant_country: str | None = None
+    applicant_field: str | None = None
+    applicant_degree_level: str | None = None
+    applicant_background: str | None = None
+    topic_note: str | None = None
+    mentor_note: str | None = None
+    calendar_provider: str
+    google_event_id: str | None = None
+    calendar_event_url: str | None = None
+    meeting_link: str
+    ics_download_url: str
+    is_free: bool = True
+    can_rate: bool = False
+    review: MentorReviewOut | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class MentorMatchOut(BaseModel):
+    mentor_id: int
+    name: str
+    university: str
+    program: str | None = None
+    graduation_year: int | None = None
+    country: str
+    field: str
+    degree_level: str
+    background: str
+    bio: str | None = None
+    languages: str | None = None
+    average_rating: float | None = None
+    review_count: int = 0
+    match_score: int
+    match_reasons: list[str]
+    is_free: bool = True
+    open_slots: list[MentorSlotOut]
+
+
+class PaidServiceOut(BaseModel):
+    id: int
+    title: str
+    category: str
+    description: str
+    price_usd: float
+    badge_label: str
+    cta_note: str | None = None
+    model_config = {"from_attributes": True}
