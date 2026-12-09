@@ -9,7 +9,6 @@ import ScholarshipStacking from '../components/ScholarshipStacking'
 
 export default function StudentDashboard() {
   const { user } = useAuth()
-  const [alerts, setAlerts] = useState([])
   const [programs, setPrograms] = useState([])
   const [countries, setCountries] = useState([])
   const [shortlists, setShortlists] = useState([])
@@ -24,13 +23,11 @@ export default function StudentDashboard() {
   const [notice, setNotice] = useState('')
 
   const loadData = async () => {
-    const [aRes, pRes, cRes, sRes] = await Promise.all([
-      api.get('/api/student/alerts'),
+    const [pRes, cRes, sRes] = await Promise.all([
       api.get('/api/student/programs'),
       api.get('/api/student/countries'),
       api.get('/api/student/shortlists'),
     ])
-    setAlerts(aRes.data)
     setPrograms(pRes.data)
     setCountries(cRes.data)
     setShortlists(sRes.data)
@@ -56,11 +53,6 @@ export default function StudentDashboard() {
     } else {
       await api.post('/api/student/shortlists', { program_id: programId })
     }
-    loadData()
-  }
-
-  const markRead = async (alertId) => {
-    await api.patch(`/api/student/alerts/${alertId}/read`)
     loadData()
   }
 
@@ -140,53 +132,6 @@ export default function StudentDashboard() {
         </div>
       )}
 
-      {/* Alerts Section */}
-      <section className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-        <h2 className="text-lg font-semibold mb-4">
-          Your Alerts ({alerts.filter((a) => !a.is_read).length} unread)
-        </h2>
-
-        {alerts.length === 0 ? (
-          <p className="text-sm text-slate-500">
-            No alerts yet. When an admin updates a shortlisted program or publishes a policy shift, it will appear here.
-          </p>
-        ) : (
-          <div className="space-y-3">
-            {alerts.map((a) => (
-              <div
-                key={a.id}
-                className={`p-4 rounded-xl border flex items-start justify-between gap-4 ${
-                  a.is_read
-                    ? 'bg-slate-50 border-slate-200'
-                    : 'bg-amber-50 border-amber-200'
-                }`}
-              >
-                <div>
-                  <p className="font-semibold text-sm text-slate-900">
-                    {a.title}
-                  </p>
-                  <p className="text-sm text-slate-700 mt-1">
-                    {a.message}
-                  </p>
-                  <p className="text-xs text-slate-400 mt-1">
-                    {new Date(a.created_at).toLocaleString()}
-                  </p>
-                </div>
-
-                {!a.is_read && (
-                  <button
-                    onClick={() => markRead(a.id)}
-                    className="text-xs px-3 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 cursor-pointer shrink-0"
-                  >
-                    Mark read
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
       {/* Programs & Shortlisting */}
       <section className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
         <h2 className="text-lg font-semibold mb-4">
@@ -203,14 +148,21 @@ export default function StudentDashboard() {
                 className="p-4 rounded-xl border border-slate-200 flex flex-col justify-between gap-3"
               >
                 <div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <h3 className="font-semibold text-slate-900">
                       {p.name}
                     </h3>
-                    <span className="text-xs px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">
+                    <span className="text-xs px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 shrink-0">
                       {p.degree_level}
                     </span>
                   </div>
+
+                  {p.university_name && (
+                    <p className="text-xs font-medium text-indigo-700 mt-0.5">
+                      {p.university_name}
+                      {p.country_name ? ` • ${p.country_name}` : ''}
+                    </p>
+                  )}
 
                   <p className="text-xs text-slate-500 mt-1">
                     Tuition: ${p.tuition_fee} | App Fee: ${p.application_fee} | Deadline: {p.deadline || 'TBA'}

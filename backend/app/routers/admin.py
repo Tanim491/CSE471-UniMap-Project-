@@ -23,6 +23,7 @@ from app.schemas import (
 )
 from app.services.email_service import send_mentor_decision_email
 from app.services.alert_service import log_and_alert_changes, alert_policy_change_published
+from app.services.roadmap_service import recalculate_roadmap_for_program
 
 router = APIRouter(prefix="/api/admin", tags=["Admin Panel"])
 admin_only = require_roles("admin")
@@ -211,10 +212,14 @@ def update_program(
         raise HTTPException(status_code=404, detail="Program not found")
 
     data = payload.model_dump()
+    old_deadline = obj.deadline
     changes = {k: (getattr(obj, k), v) for k, v in data.items()}
     for k, v in data.items():
         setattr(obj, k, v)
     obj.last_verified_at = _utcnow()
+
+    if str(old_deadline) != str(obj.deadline):
+        recalculate_roadmap_for_program(db, obj, obj.deadline)
 
     uni = db.get(University, obj.university_id)
     log_and_alert_changes(

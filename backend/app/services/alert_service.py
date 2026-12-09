@@ -53,6 +53,12 @@ def log_and_alert_changes(
     affected_students = _find_affected_students(db, entity_type, entity_id, country_id)
     title = f"Update to {entity_label or entity_type.replace('_', ' ').title()}"
     message = "Admin updated critical admission/visa details: " + "; ".join(significant_changes)
+    if (
+        entity_type == "program"
+        and "deadline" in changes
+        and str(changes["deadline"][0]) != str(changes["deadline"][1])
+    ):
+        message += " Your personalized application roadmap dates have been automatically adjusted."
 
     alerts_created = 0
     for student in affected_students:

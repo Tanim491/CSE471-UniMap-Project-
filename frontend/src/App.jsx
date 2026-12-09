@@ -7,6 +7,8 @@ import RegisterStudentPage from './pages/RegisterStudentPage'
 import RegisterMentorPage from './pages/RegisterMentorPage'
 import VerifyEmailPage from './pages/VerifyEmailPage'
 import StudentDashboard from './pages/StudentDashboard'
+import ShortlistPage from './pages/ShortlistPage'
+import RoadmapPage from './pages/RoadmapPage'
 import MentorDashboard from './pages/MentorDashboard'
 import AdminDashboard from './pages/AdminDashboard'
 
@@ -27,6 +29,22 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['student']}>
                 <StudentDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/shortlist"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <ShortlistPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/roadmap"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <RoadmapPage />
               </ProtectedRoute>
             }
           />

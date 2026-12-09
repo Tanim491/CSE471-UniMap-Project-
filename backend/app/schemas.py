@@ -128,6 +128,8 @@ class ProgramCreate(BaseModel):
 class ProgramOut(ProgramCreate):
     id: int
     last_verified_at: datetime
+    university_name: str | None = None
+    country_name: str | None = None
     model_config = {"from_attributes": True}
 
 
@@ -256,9 +258,47 @@ class AlertOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class RoadmapTaskCreate(BaseModel):
+    shortlist_id: int
+    title: str = Field(..., min_length=2, max_length=200)
+    description: str | None = None
+    due_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class RoadmapTaskUpdate(BaseModel):
+    is_completed: bool | None = None
+    title: str | None = Field(default=None, min_length=2, max_length=200)
+    description: str | None = None
+    due_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class RoadmapTaskOut(BaseModel):
+    id: int
+    shortlist_id: int
+    task_type: str
+    title: str
+    description: str | None = None
+    due_date: str | None = None
+    offset_days: int
+    is_completed: bool
+    is_custom: bool
+    created_at: datetime
+    program_id: int | None = None
+    program_name: str | None = None
+    university_name: str | None = None
+    program_deadline: str | None = None
+    model_config = {"from_attributes": True}
+
+
 class ShortlistCreate(BaseModel):
     program_id: int
-    status: str = "interested"
+    status: str = Field(default="interested", pattern="^(interested|preparing|applied)$")
+    notes: str | None = None
+
+
+class ShortlistUpdate(BaseModel):
+    status: str | None = Field(default=None, pattern="^(interested|preparing|applied)$")
+    notes: str | None = None
 
 
 class ShortlistOut(BaseModel):
@@ -266,5 +306,15 @@ class ShortlistOut(BaseModel):
     student_id: int
     program_id: int
     status: str
+    notes: str | None = None
+    reminder_14d_sent: bool = False
+    reminder_3d_sent: bool = False
     created_at: datetime
+    program_name: str | None = None
+    university_name: str | None = None
+    country_name: str | None = None
+    degree_level: str | None = None
+    deadline: str | None = None
+    requirements: str | None = None
+    tasks: list[RoadmapTaskOut] = []
     model_config = {"from_attributes": True}
