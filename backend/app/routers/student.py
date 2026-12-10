@@ -1,5 +1,6 @@
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from datetime import date
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 
@@ -9,6 +10,7 @@ from app.models import (
     User,
     Alert,
     StudentShortlist,
+    RoadmapTask,
     Program,
     University,
     Country,
@@ -20,13 +22,22 @@ from app.models import (
 from app.schemas import (
     AlertOut,
     ShortlistCreate,
+    ShortlistUpdate,
     ShortlistOut,
+    RoadmapTaskCreate,
+    RoadmapTaskUpdate,
+    RoadmapTaskOut,
     ProgramOut,
     CountryOut,
     CountryTipCreate,
     CountryTipOut,
     AdmissionOutcomeCreate,
     AdmissionOutcomeOut,
+)
+from app.services.roadmap_service import (
+    check_and_send_deadline_reminders,
+    generate_roadmap_for_shortlist,
+    generate_roadmap_ics,
 )
 
 from itertools import combinations
@@ -262,7 +273,31 @@ def browse_programs(
     db: Session = Depends(get_db),
     _: User = Depends(student_only),
 ):
-    return db.query(Program).order_by(Program.name).all()
+    rows = (
+        db.query(Program, University, Country)
+        .outerjoin(University, Program.university_id == University.id)
+        .outerjoin(Country, University.country_id == Country.id)
+        .order_by(Program.name, University.name)
+        .all()
+    )
+    return [
+        ProgramOut(
+            id=program.id,
+            university_id=program.university_id,
+            name=program.name,
+            degree_level=program.degree_level,
+            field=program.field,
+            tuition_fee=program.tuition_fee,
+            application_fee=program.application_fee,
+            deadline=program.deadline,
+            requirements=program.requirements,
+            language=program.language,
+            last_verified_at=program.last_verified_at,
+            university_name=university.name if university else None,
+            country_name=country.name if country else None,
+        )
+        for program, university, country in rows
+    ]
 
 
 @router.get("/countries", response_model=list[CountryOut])
@@ -274,19 +309,84 @@ def browse_countries(
 
 
 # =========================================================
-# STUDENT SHORTLISTS
+# STUDENT SHORTLISTS & APPLICATION ROADMAP
 # =========================================================
+
+def _serialize_task(
+    task: RoadmapTask,
+    program: Program | None = None,
+    university: University | None = None,
+) -> RoadmapTaskOut:
+    return RoadmapTaskOut(
+        id=task.id,
+        shortlist_id=task.shortlist_id,
+        task_type=task.task_type,
+        title=task.title,
+        description=task.description,
+        due_date=task.due_date,
+        offset_days=task.offset_days,
+        is_completed=task.is_completed,
+        is_custom=task.is_custom,
+        created_at=task.created_at,
+        program_id=program.id if program else None,
+        program_name=program.name if program else None,
+        university_name=university.name if university else None,
+        program_deadline=program.deadline if program else None,
+    )
+
+
+def _serialize_shortlist(db: Session, item: StudentShortlist) -> ShortlistOut:
+    program = db.get(Program, item.program_id)
+    university = db.get(University, program.university_id) if program else None
+    country = db.get(Country, university.country_id) if university else None
+
+    if program:
+        tasks = generate_roadmap_for_shortlist(db, item, program)
+    else:
+        tasks = (
+            db.query(RoadmapTask)
+            .filter(RoadmapTask.shortlist_id == item.id)
+            .all()
+        )
+
+    tasks_sorted = sorted(
+        tasks,
+        key=lambda t: (t.due_date is None, t.due_date or "", -t.offset_days, t.id),
+    )
+
+    return ShortlistOut(
+        id=item.id,
+        student_id=item.student_id,
+        program_id=item.program_id,
+        status=item.status,
+        notes=item.notes,
+        reminder_14d_sent=item.reminder_14d_sent,
+        reminder_3d_sent=item.reminder_3d_sent,
+        created_at=item.created_at,
+        program_name=program.name if program else None,
+        university_name=university.name if university else None,
+        country_name=country.name if country else None,
+        degree_level=program.degree_level if program else None,
+        deadline=program.deadline if program else None,
+        requirements=program.requirements if program else None,
+        tasks=[_serialize_task(t, program, university) for t in tasks_sorted],
+    )
+
 
 @router.get("/shortlists", response_model=list[ShortlistOut])
 def get_shortlists(
     db: Session = Depends(get_db),
     current_user: User = Depends(student_only),
 ):
-    return (
+    items = (
         db.query(StudentShortlist)
         .filter(StudentShortlist.student_id == current_user.id)
+        .order_by(StudentShortlist.created_at.desc())
         .all()
     )
+    result = [_serialize_shortlist(db, item) for item in items]
+    db.commit()
+    return result
 
 
 @router.post("/shortlists", response_model=ShortlistOut, status_code=201)
@@ -295,6 +395,10 @@ def add_shortlist(
     db: Session = Depends(get_db),
     current_user: User = Depends(student_only),
 ):
+    program = db.get(Program, payload.program_id)
+    if not program:
+        raise HTTPException(status_code=404, detail="Program not found")
+
     existing = (
         db.query(StudentShortlist)
         .filter(
@@ -305,19 +409,52 @@ def add_shortlist(
     )
 
     if existing:
-        return existing
+        out = _serialize_shortlist(db, existing)
+        db.commit()
+        return out
 
     item = StudentShortlist(
         student_id=current_user.id,
         program_id=payload.program_id,
-        status=payload.status
+        status=payload.status,
+        notes=payload.notes,
     )
 
     db.add(item)
+    db.flush()
+    generate_roadmap_for_shortlist(db, item, program)
     db.commit()
     db.refresh(item)
 
-    return item
+    return _serialize_shortlist(db, item)
+
+
+@router.patch("/shortlists/{program_id}", response_model=ShortlistOut)
+def update_shortlist(
+    program_id: int,
+    payload: ShortlistUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(student_only),
+):
+    item = (
+        db.query(StudentShortlist)
+        .filter(
+            StudentShortlist.student_id == current_user.id,
+            StudentShortlist.program_id == program_id,
+        )
+        .first()
+    )
+    if not item:
+        raise HTTPException(status_code=404, detail="Shortlist entry not found")
+
+    if payload.status is not None:
+        item.status = payload.status
+    if payload.notes is not None:
+        item.notes = payload.notes
+
+    db.commit()
+    db.refresh(item)
+    return _serialize_shortlist(db, item)
 
 
 @router.delete("/shortlists/{program_id}")
@@ -340,6 +477,177 @@ def remove_shortlist(
         db.commit()
 
     return {"removed": True}
+
+
+@router.get("/roadmap", response_model=list[RoadmapTaskOut])
+def get_my_roadmap(
+    program_id: int | None = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(student_only),
+):
+    query = (
+        db.query(StudentShortlist)
+        .filter(StudentShortlist.student_id == current_user.id)
+    )
+    if program_id is not None:
+        query = query.filter(StudentShortlist.program_id == program_id)
+
+    all_tasks: list[RoadmapTaskOut] = []
+    for shortlist in query.all():
+        serialized = _serialize_shortlist(db, shortlist)
+        all_tasks.extend(serialized.tasks)
+
+    db.commit()
+    all_tasks.sort(
+        key=lambda t: (t.due_date is None, t.due_date or "", -t.offset_days, t.id)
+    )
+    return all_tasks
+
+
+@router.post("/roadmap/tasks", response_model=RoadmapTaskOut, status_code=201)
+def create_custom_roadmap_task(
+    payload: RoadmapTaskCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(student_only),
+):
+    shortlist = (
+        db.query(StudentShortlist)
+        .filter(
+            StudentShortlist.id == payload.shortlist_id,
+            StudentShortlist.student_id == current_user.id,
+        )
+        .first()
+    )
+    if not shortlist:
+        raise HTTPException(status_code=404, detail="Shortlist entry not found")
+
+    task = RoadmapTask(
+        shortlist_id=shortlist.id,
+        task_type="custom",
+        title=payload.title.strip(),
+        description=payload.description,
+        due_date=payload.due_date,
+        offset_days=0,
+        is_completed=False,
+        is_custom=True,
+    )
+    db.add(task)
+    db.commit()
+    db.refresh(task)
+
+    program = db.get(Program, shortlist.program_id)
+    university = db.get(University, program.university_id) if program else None
+    return _serialize_task(task, program, university)
+
+
+@router.patch("/roadmap/tasks/{task_id}", response_model=RoadmapTaskOut)
+def update_roadmap_task(
+    task_id: int,
+    payload: RoadmapTaskUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(student_only),
+):
+    row = (
+        db.query(RoadmapTask, StudentShortlist)
+        .join(StudentShortlist, RoadmapTask.shortlist_id == StudentShortlist.id)
+        .filter(
+            RoadmapTask.id == task_id,
+            StudentShortlist.student_id == current_user.id,
+        )
+        .first()
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Roadmap task not found")
+
+    task, shortlist = row
+    if payload.is_completed is not None:
+        task.is_completed = payload.is_completed
+    if payload.title is not None:
+        task.title = payload.title.strip()
+    if payload.description is not None:
+        task.description = payload.description
+    if payload.due_date is not None:
+        task.due_date = payload.due_date
+
+    db.commit()
+    db.refresh(task)
+
+    program = db.get(Program, shortlist.program_id)
+    university = db.get(University, program.university_id) if program else None
+    return _serialize_task(task, program, university)
+
+
+@router.delete("/roadmap/tasks/{task_id}")
+def delete_roadmap_task(
+    task_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(student_only),
+):
+    row = (
+        db.query(RoadmapTask, StudentShortlist)
+        .join(StudentShortlist, RoadmapTask.shortlist_id == StudentShortlist.id)
+        .filter(
+            RoadmapTask.id == task_id,
+            StudentShortlist.student_id == current_user.id,
+        )
+        .first()
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Roadmap task not found")
+
+    task, _ = row
+    db.delete(task)
+    db.commit()
+    return {"deleted": True}
+
+
+@router.get("/roadmap/export.ics")
+def export_roadmap_ics(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(student_only),
+):
+    shortlists = (
+        db.query(StudentShortlist)
+        .filter(StudentShortlist.student_id == current_user.id)
+        .all()
+    )
+    entries = []
+    for item in shortlists:
+        serialized = _serialize_shortlist(db, item)
+        entries.append(
+            {
+                "shortlist_id": serialized.id,
+                "program_name": serialized.program_name or f"Program #{serialized.program_id}",
+                "university_name": serialized.university_name or "University",
+                "deadline": serialized.deadline,
+                "status": serialized.status,
+                "tasks": [t.model_dump() for t in serialized.tasks],
+            }
+        )
+    db.commit()
+
+    ics_content = generate_roadmap_ics(entries, current_user.name)
+    return Response(
+        content=ics_content,
+        media_type="text/calendar; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="unimap-roadmap.ics"',
+        },
+    )
+
+
+@router.post("/roadmap/check-reminders")
+def trigger_deadline_reminders(
+    simulate_date: str | None = Query(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(student_only),
+):
+    ref_date = date.fromisoformat(simulate_date) if simulate_date else None
+    return check_and_send_deadline_reminders(
+        db,
+        reference_date=ref_date,
+        student_id=current_user.id,
+    )
 
 
 # =========================================================

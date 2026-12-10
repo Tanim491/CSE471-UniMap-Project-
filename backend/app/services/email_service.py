@@ -53,6 +53,28 @@ def send_student_alert_email(to_email: str, name: str, title: str, message: str)
     send_email(to_email, f"[Unimap Alert] {title}", html)
 
 
+def send_deadline_reminder_email(
+    to_email: str,
+    name: str,
+    program_name: str,
+    university_name: str,
+    deadline: str,
+    days_left: int,
+    window_days: int,
+) -> bool:
+    urgency = "Urgent: 3-Day" if window_days <= 3 else "14-Day"
+    html = (
+        f"<p>Hi {name},</p>"
+        f"<p>This is your <b>{urgency} deadline reminder</b> for <b>{program_name}</b> "
+        f"({university_name}).</p>"
+        f"<p><b>Application Deadline:</b> {deadline} ({days_left} day(s) remaining)</p>"
+        f"<p>Log in to Unimap to review your remaining roadmap tasks and export your calendar.</p>"
+    )
+    return send_email(
+        to_email,
+        f"[Unimap Reminder] {program_name} deadline in {days_left} day(s)",
+        html,
+    )
 def send_mentorship_notification_email(
     to_email: str,
     recipient_name: str,

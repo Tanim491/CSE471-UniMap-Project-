@@ -7,6 +7,8 @@ import RegisterStudentPage from './pages/RegisterStudentPage'
 import RegisterMentorPage from './pages/RegisterMentorPage'
 import VerifyEmailPage from './pages/VerifyEmailPage'
 import StudentDashboard from './pages/StudentDashboard'
+import ShortlistPage from './pages/ShortlistPage'
+import RoadmapPage from './pages/RoadmapPage'
 import StudentUniversitiesPage from './pages/student/StudentUniversitiesPage'
 import StudentScholarshipsPage from './pages/student/StudentScholarshipsPage'
 import StudentMentorsPage from './pages/student/StudentMentorsPage'
@@ -36,6 +38,10 @@ export default function App() {
             }
           />
           <Route
+            path="/student/shortlist"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <ShortlistPage />
             path="/student/universities"
             element={
               <ProtectedRoute allowedRoles={['student']}>
@@ -68,6 +74,10 @@ export default function App() {
             }
           />
           <Route
+            path="/student/roadmap"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <RoadmapPage />
             path="/student/shortlist"
             element={
               <ProtectedRoute allowedRoles={['student']}>

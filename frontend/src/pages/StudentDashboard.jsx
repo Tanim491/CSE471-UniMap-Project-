@@ -6,7 +6,6 @@ import StudentPageShell from '../components/StudentPageShell'
 
 export default function StudentDashboard() {
   const { user } = useAuth()
-  const [alerts, setAlerts] = useState([])
   const [programs, setPrograms] = useState([])
   const [countries, setCountries] = useState([])
   const [shortlists, setShortlists] = useState([])
@@ -32,7 +31,6 @@ export default function StudentDashboard() {
       api.get('/api/student/universities').catch(() => ({ data: [] })),
       api.get('/api/mentorship/bookings').catch(() => ({ data: [] })),
     ])
-    setAlerts(aRes.data)
     setPrograms(pRes.data)
     setCountries(cRes.data)
     setShortlists(sRes.data)
@@ -65,11 +63,6 @@ export default function StudentDashboard() {
     () => bookings.filter((b) => ['pending', 'confirmed', 'rescheduled'].includes(b.status)),
     [bookings]
   )
-
-  const markRead = async (alertId) => {
-    await api.patch(`/api/student/alerts/${alertId}/read`)
-    loadData()
-  }
 
   const submitTip = async (e) => {
     e.preventDefault()
@@ -181,6 +174,46 @@ export default function StudentDashboard() {
           <button onClick={() => setNotice('')} className="font-bold cursor-pointer">×</button>
         </div>
       )}
+
+      {/* Programs & Shortlisting */}
+      <section className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <h2 className="text-lg font-semibold mb-4">
+          Programs & Shortlist
+        </h2>
+
+        <div className="grid sm:grid-cols-2 gap-4">
+          {programs.map((p) => {
+            const saved = shortlistedIds.has(p.id)
+
+            return (
+              <div
+                key={p.id}
+                className="p-4 rounded-xl border border-slate-200 flex flex-col justify-between gap-3"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-semibold text-slate-900">
+                      {p.name}
+                    </h3>
+                    <span className="text-xs px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 shrink-0">
+                      {p.degree_level}
+                    </span>
+                  </div>
+
+                  {p.university_name && (
+                    <p className="text-xs font-medium text-indigo-700 mt-0.5">
+                      {p.university_name}
+                      {p.country_name ? ` • ${p.country_name}` : ''}
+                    </p>
+                  )}
+
+                  <p className="text-xs text-slate-500 mt-1">
+                    Tuition: ${p.tuition_fee} | App Fee: ${p.application_fee} | Deadline: {p.deadline || 'TBA'}
+                  </p>
+                  <p className="text-xs text-slate-600 mt-1">
+                    {p.requirements}
+                  </p>
+                </div>
 
       {/* Quick-Access Feature Cards */}
       <section aria-label="Student Features">

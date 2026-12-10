@@ -198,7 +198,7 @@ class AdmissionOutcome(Base):
 
 
 # ==============================================================================
-# 4. SHORTLISTS, CHANGE LOGGING & ALERTS
+# 4. SHORTLISTS, ROADMAP TASKS, CHANGE LOGGING & ALERTS
 # ==============================================================================
 class StudentShortlist(Base):
     __tablename__ = "student_shortlists"
@@ -208,10 +208,39 @@ class StudentShortlist(Base):
     student_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     program_id: Mapped[int] = mapped_column(ForeignKey("programs.id", ondelete="CASCADE"), nullable=False)
     status: Mapped[str] = mapped_column(String(30), default="interested")  # interested | preparing | applied
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reminder_14d_sent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    reminder_3d_sent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     student: Mapped["User"] = relationship("User", back_populates="shortlists")
     program: Mapped["Program"] = relationship("Program")
+    roadmap_tasks: Mapped[list["RoadmapTask"]] = relationship(
+        "RoadmapTask",
+        back_populates="shortlist",
+        cascade="all, delete-orphan",
+    )
+
+
+class RoadmapTask(Base):
+    __tablename__ = "roadmap_tasks"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    shortlist_id: Mapped[int] = mapped_column(
+        ForeignKey("student_shortlists.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    task_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    due_date: Mapped[str | None] = mapped_column(String(50), nullable=True)  # YYYY-MM-DD
+    offset_days: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    is_completed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_custom: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    shortlist: Mapped["StudentShortlist"] = relationship("StudentShortlist", back_populates="roadmap_tasks")
 
 
 class ChangeLog(Base):
