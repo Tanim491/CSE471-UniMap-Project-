@@ -75,3 +75,20 @@ def send_deadline_reminder_email(
         f"[Unimap Reminder] {program_name} deadline in {days_left} day(s)",
         html,
     )
+def send_mentorship_notification_email(
+    to_email: str,
+    recipient_name: str,
+    subject: str,
+    headline: str,
+    details: str,
+    meeting_link: str | None = None,
+) -> None:
+    link_html = f"<p><b>Meeting Link:</b> <a href='{meeting_link}'>{meeting_link}</a></p>" if meeting_link else ""
+    html = (
+        f"<p>Hi {recipient_name},</p>"
+        f"<p><b>{headline}</b></p>"
+        f"<p>{details}</p>"
+        f"{link_html}"
+        f"<p>Log in to Unimap to manage your mentorship session or download the .ics calendar invite.</p>"
+    )
+    send_email(to_email, f"[Unimap Mentorship] {subject}", html)

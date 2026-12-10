@@ -11,6 +11,15 @@ class Settings(BaseSettings):
     BREVO_SENDER_EMAIL: str = "noreply@unimap.edu"
     BREVO_SENDER_NAME: str = "Unimap Platform"
 
+    # Google Calendar API (optional; falls back to .ics + Jitsi Meet link when unset)
+    GOOGLE_CALENDAR_ENABLED: bool = False
+    GOOGLE_CALENDAR_ID: str = "primary"
+    GOOGLE_OAUTH_ACCESS_TOKEN: str = ""
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+    GOOGLE_REFRESH_TOKEN: str = ""
+    GOOGLE_SERVICE_ACCOUNT_JSON: str = ""
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
