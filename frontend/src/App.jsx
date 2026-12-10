@@ -7,6 +7,11 @@ import RegisterStudentPage from './pages/RegisterStudentPage'
 import RegisterMentorPage from './pages/RegisterMentorPage'
 import VerifyEmailPage from './pages/VerifyEmailPage'
 import StudentDashboard from './pages/StudentDashboard'
+import StudentUniversitiesPage from './pages/student/StudentUniversitiesPage'
+import StudentScholarshipsPage from './pages/student/StudentScholarshipsPage'
+import StudentMentorsPage from './pages/student/StudentMentorsPage'
+import StudentProgramsPage from './pages/student/StudentProgramsPage'
+import StudentShortlistPage from './pages/student/StudentShortlistPage'
 import MentorDashboard from './pages/MentorDashboard'
 import AdminDashboard from './pages/AdminDashboard'
 
@@ -27,6 +32,46 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['student']}>
                 <StudentDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/universities"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <StudentUniversitiesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/scholarships"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <StudentScholarshipsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/mentors"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <StudentMentorsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/programs"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <StudentProgramsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/shortlist"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <StudentShortlistPage />
               </ProtectedRoute>
             }
           />
