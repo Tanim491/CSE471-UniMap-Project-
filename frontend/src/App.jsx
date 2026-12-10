@@ -17,6 +17,7 @@ import StudentShortlistPage from './pages/student/StudentShortlistPage'
 import MentorDashboard from './pages/MentorDashboard'
 import AdminDashboard from './pages/AdminDashboard'
 
+
 export default function App() {
   return (
     <div className="min-h-screen flex flex-col">
@@ -37,11 +38,8 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+
           <Route
-            path="/student/shortlist"
-            element={
-              <ProtectedRoute allowedRoles={['student']}>
-                <ShortlistPage />
             path="/student/universities"
             element={
               <ProtectedRoute allowedRoles={['student']}>
@@ -49,6 +47,7 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+
           <Route
             path="/student/scholarships"
             element={
@@ -57,6 +56,7 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+
           <Route
             path="/student/mentors"
             element={
@@ -65,6 +65,7 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+
           <Route
             path="/student/programs"
             element={
@@ -73,11 +74,17 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+
           <Route
             path="/student/roadmap"
             element={
               <ProtectedRoute allowedRoles={['student']}>
                 <RoadmapPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
             path="/student/shortlist"
             element={
               <ProtectedRoute allowedRoles={['student']}>
@@ -85,6 +92,7 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+
           <Route
             path="/mentor/dashboard"
             element={
@@ -93,6 +101,7 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+
           <Route
             path="/admin/dashboard"
             element={
@@ -101,9 +110,11 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
     </div>
   )
 }
+

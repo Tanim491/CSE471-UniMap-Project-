@@ -6,6 +6,7 @@ import StudentPageShell from '../components/StudentPageShell'
 
 export default function StudentDashboard() {
   const { user } = useAuth()
+  const [alerts, setAlerts] = useState([])
   const [programs, setPrograms] = useState([])
   const [countries, setCountries] = useState([])
   const [shortlists, setShortlists] = useState([])
@@ -21,27 +22,33 @@ export default function StudentDashboard() {
     decision: 'admitted',
   })
   const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
 
   const loadData = async () => {
-    const [aRes, pRes, cRes, sRes, uRes, bRes] = await Promise.all([
-      api.get('/api/student/alerts'),
-      api.get('/api/student/programs'),
-      api.get('/api/student/countries'),
-      api.get('/api/student/shortlists'),
-      api.get('/api/student/universities').catch(() => ({ data: [] })),
-      api.get('/api/mentorship/bookings').catch(() => ({ data: [] })),
-    ])
-    setPrograms(pRes.data)
-    setCountries(cRes.data)
-    setShortlists(sRes.data)
-    setUniversitiesCount(uRes.data.length)
-    setBookings(bRes.data)
+    try {
+      const [aRes, pRes, cRes, sRes, uRes, bRes] = await Promise.all([
+        api.get('/api/student/alerts').catch(() => ({ data: [] })),
+        api.get('/api/student/programs').catch(() => ({ data: [] })),
+        api.get('/api/student/countries').catch(() => ({ data: [] })),
+        api.get('/api/student/shortlists').catch(() => ({ data: [] })),
+        api.get('/api/student/universities').catch(() => ({ data: [] })),
+        api.get('/api/mentorship/bookings').catch(() => ({ data: [] })),
+      ])
+      setAlerts(aRes.data)
+      setPrograms(pRes.data)
+      setCountries(cRes.data)
+      setShortlists(sRes.data)
+      setUniversitiesCount(uRes.data.length)
+      setBookings(bRes.data)
 
-    if (cRes.data.length && !tipForm.country_id) {
-      setTipForm((f) => ({ ...f, country_id: String(cRes.data[0].id) }))
-    }
-    if (pRes.data.length && !outcomeForm.program_id) {
-      setOutcomeForm((f) => ({ ...f, program_id: String(pRes.data[0].id) }))
+      if (cRes.data.length && !tipForm.country_id) {
+        setTipForm((f) => ({ ...f, country_id: String(cRes.data[0].id) }))
+      }
+      if (pRes.data.length && !outcomeForm.program_id) {
+        setOutcomeForm((f) => ({ ...f, program_id: String(pRes.data[0].id) }))
+      }
+    } catch {
+      setError('Could not load some dashboard data.')
     }
   }
 
@@ -63,6 +70,11 @@ export default function StudentDashboard() {
     () => bookings.filter((b) => ['pending', 'confirmed', 'rescheduled'].includes(b.status)),
     [bookings]
   )
+
+  const markRead = async (alertId) => {
+    await api.patch(`/api/student/alerts/${alertId}/read`)
+    loadData()
+  }
 
   const submitTip = async (e) => {
     e.preventDefault()
@@ -175,45 +187,12 @@ export default function StudentDashboard() {
         </div>
       )}
 
-      {/* Programs & Shortlisting */}
-      <section className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-        <h2 className="text-lg font-semibold mb-4">
-          Programs & Shortlist
-        </h2>
-
-        <div className="grid sm:grid-cols-2 gap-4">
-          {programs.map((p) => {
-            const saved = shortlistedIds.has(p.id)
-
-            return (
-              <div
-                key={p.id}
-                className="p-4 rounded-xl border border-slate-200 flex flex-col justify-between gap-3"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-semibold text-slate-900">
-                      {p.name}
-                    </h3>
-                    <span className="text-xs px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 shrink-0">
-                      {p.degree_level}
-                    </span>
-                  </div>
-
-                  {p.university_name && (
-                    <p className="text-xs font-medium text-indigo-700 mt-0.5">
-                      {p.university_name}
-                      {p.country_name ? ` • ${p.country_name}` : ''}
-                    </p>
-                  )}
-
-                  <p className="text-xs text-slate-500 mt-1">
-                    Tuition: ${p.tuition_fee} | App Fee: ${p.application_fee} | Deadline: {p.deadline || 'TBA'}
-                  </p>
-                  <p className="text-xs text-slate-600 mt-1">
-                    {p.requirements}
-                  </p>
-                </div>
+      {error && (
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex justify-between">
+          <span>{error}</span>
+          <button onClick={() => setError('')} className="font-bold cursor-pointer">×</button>
+        </div>
+      )}
 
       {/* Quick-Access Feature Cards */}
       <section aria-label="Student Features">
