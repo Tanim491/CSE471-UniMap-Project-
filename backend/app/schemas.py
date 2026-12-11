@@ -1,5 +1,5 @@
 from datetime import datetime
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 
 # ==============================================================================
@@ -168,19 +168,81 @@ class VisaRuleOut(VisaRuleCreate):
 
 class ProofOfFundsCreate(BaseModel):
     country_id: int
-    min_funds_amount: float
-    currency: str
-    holding_period_months: int = 0
+    min_funds_amount: float = Field(..., gt=0)
+    currency: str = Field(..., min_length=3, max_length=3)
+    holding_period_months: int = Field(default=0, ge=0, le=120)
     accepted_sponsors: str | None = None
     blocked_account_required: bool = False
     loan_accepted: bool = True
+    depreciation_buffer_percent: float = Field(default=5.0, ge=0, le=50)
     official_source_url: str | None = None
+
+    @field_validator("currency")
+    @classmethod
+    def currency_code(cls, value: str) -> str:
+        code = value.strip().upper()
+        if len(code) != 3 or not code.isalpha():
+            raise ValueError("Currency must be a 3-letter code such as EUR.")
+        return code
 
 
 class ProofOfFundsOut(ProofOfFundsCreate):
     id: int
     last_verified_at: datetime
     model_config = {"from_attributes": True}
+
+
+class ProofOfFundsPublicOut(ProofOfFundsOut):
+    country_name: str
+
+
+class FundingSourceIn(BaseModel):
+    source_type: str
+    amount: float = Field(..., gt=0)
+    currency: str
+    holding_period_months: int = Field(default=0, ge=0, le=120)
+    sponsor_name: str | None = None
+    label: str | None = Field(default=None, max_length=80)
+
+    @field_validator("source_type")
+    @classmethod
+    def source_type_ok(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        allowed = {"savings", "loan", "sponsor", "scholarship"}
+        if normalized not in allowed:
+            raise ValueError("Source type must be savings, loan, sponsor, or scholarship.")
+        return normalized
+
+    @field_validator("currency")
+    @classmethod
+    def source_currency_ok(cls, value: str) -> str:
+        code = value.strip().upper()
+        if len(code) != 3 or not code.isalpha():
+            raise ValueError("Currency must be a 3-letter code such as USD.")
+        return code
+
+    @model_validator(mode="after")
+    def sponsor_name_required(self):
+        if self.source_type == "sponsor" and not (self.sponsor_name or "").strip():
+            raise ValueError("Enter the sponsor, for example Parents or Employer.")
+        if self.sponsor_name:
+            self.sponsor_name = self.sponsor_name.strip()
+        if self.label:
+            self.label = self.label.strip() or None
+        return self
+
+
+class StressTestIn(BaseModel):
+    currency_fall_percent: float = Field(default=0, ge=0, le=90)
+    living_cost_rise_percent: float = Field(default=0, ge=0, le=200)
+
+
+class ProofOfFundsSimulateIn(BaseModel):
+    country_id: int
+    program_id: int | None = None
+    uses_blocked_account: bool = False
+    sources: list[FundingSourceIn] = Field(..., min_length=1, max_length=12)
+    stress: StressTestIn | None = None
 
 
 # ==============================================================================

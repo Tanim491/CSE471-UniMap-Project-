@@ -11,7 +11,7 @@ project data, not verified current admission or funding offers.
 """
 
 from datetime import datetime, timedelta, timezone
-from app.database import Base, engine, SessionLocal
+from app.database import Base, engine, SessionLocal, ensure_all_columns
 from app.models import (
     User,
     Country,
@@ -552,6 +552,7 @@ DEMO_SCHOLARSHIPS = [
 
 def seed():
     Base.metadata.create_all(bind=engine)
+    ensure_all_columns()
     db = SessionLocal()
 
     try:
@@ -849,7 +850,86 @@ def seed():
                         accepted_sponsors="Self, Parents (via Blocked Account)",
                         blocked_account_required=True,
                         loan_accepted=True,
+                        depreciation_buffer_percent=5,
                         official_source_url="https://www.auswaertiges-amt.de",
+                    )
+                )
+
+            # Illustrative visa funding rules for the simulator. Admins can
+            # correct amounts, holding periods, and source links after verifying
+            # the official page. These figures are reference data, not a guarantee.
+            extra_rules = [
+                {
+                    "country": "United Kingdom",
+                    "min_funds_amount": 13347,
+                    "currency": "GBP",
+                    "holding_period_months": 1,
+                    "accepted_sponsors": "Self, Parents, Official financial sponsor",
+                    "blocked_account_required": False,
+                    "loan_accepted": True,
+                    "official_source_url": "https://www.gov.uk/student-visa/money",
+                },
+                {
+                    "country": "Canada",
+                    "min_funds_amount": 22895,
+                    "currency": "CAD",
+                    "holding_period_months": 0,
+                    "accepted_sponsors": "Self, Parents, Spouse",
+                    "blocked_account_required": False,
+                    "loan_accepted": True,
+                    "official_source_url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/get-documents.html",
+                },
+                {
+                    "country": "Australia",
+                    "min_funds_amount": 29710,
+                    "currency": "AUD",
+                    "holding_period_months": 0,
+                    "accepted_sponsors": "Self, Parents, Spouse, Official financial sponsor",
+                    "blocked_account_required": False,
+                    "loan_accepted": True,
+                    "official_source_url": "https://immi.homeaffairs.gov.au/visas/getting-a-visa/visa-listing/student-500",
+                },
+                {
+                    "country": "Netherlands",
+                    "min_funds_amount": 13560,
+                    "currency": "EUR",
+                    "holding_period_months": 0,
+                    "accepted_sponsors": "Self, Parents, Official financial sponsor",
+                    "blocked_account_required": False,
+                    "loan_accepted": True,
+                    "official_source_url": "https://ind.nl/en/study",
+                },
+                {
+                    "country": "France",
+                    "min_funds_amount": 7380,
+                    "currency": "EUR",
+                    "holding_period_months": 0,
+                    "accepted_sponsors": "Self, Parents, Official financial sponsor",
+                    "blocked_account_required": False,
+                    "loan_accepted": True,
+                    "official_source_url": "https://france-visas.gouv.fr/en/",
+                },
+            ]
+            for item in extra_rules:
+                destination = db.query(Country).filter(Country.name == item["country"]).first()
+                if not destination:
+                    continue
+                existing_rule = db.query(ProofOfFundsRule).filter(
+                    ProofOfFundsRule.country_id == destination.id
+                ).first()
+                if existing_rule:
+                    continue
+                db.add(
+                    ProofOfFundsRule(
+                        country_id=destination.id,
+                        min_funds_amount=item["min_funds_amount"],
+                        currency=item["currency"],
+                        holding_period_months=item["holding_period_months"],
+                        accepted_sponsors=item["accepted_sponsors"],
+                        blocked_account_required=item["blocked_account_required"],
+                        loan_accepted=item["loan_accepted"],
+                        depreciation_buffer_percent=5,
+                        official_source_url=item["official_source_url"],
                     )
                 )
 

@@ -11,6 +11,7 @@ import ShortlistPage from './pages/ShortlistPage'
 import RoadmapPage from './pages/RoadmapPage'
 import StudentUniversitiesPage from './pages/student/StudentUniversitiesPage'
 import StudentScholarshipsPage from './pages/student/StudentScholarshipsPage'
+import StudentVisaFundsPage from './pages/student/StudentVisaFundsPage'
 import StudentMentorsPage from './pages/student/StudentMentorsPage'
 import StudentProgramsPage from './pages/student/StudentProgramsPage'
 import StudentShortlistPage from './pages/student/StudentShortlistPage'
@@ -53,6 +54,15 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['student']}>
                 <StudentScholarshipsPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/student/visa-funds"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <StudentVisaFundsPage />
               </ProtectedRoute>
             }
           />
