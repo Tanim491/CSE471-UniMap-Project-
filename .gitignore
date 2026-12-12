@@ -10,6 +10,7 @@ __pycache__/
 *.py[cod]
 *.db
 *.sqlite3
+backend/vault_storage/
 
 # Node / Frontend
 node_modules/

@@ -520,3 +520,88 @@ class PaidServiceOut(BaseModel):
     badge_label: str
     cta_note: str | None = None
     model_config = {"from_attributes": True}
+
+
+# ==============================================================================
+# CENTRALIZED APPLICATION VAULT SCHEMAS
+# ==============================================================================
+class VaultDocumentOut(BaseModel):
+    id: int
+    student_id: int
+    doc_type: str
+    title: str
+    original_filename: str
+    storage_backend: str
+    mime_type: str
+    file_extension: str
+    file_size_bytes: int
+    page_count: int | None = None
+    legibility_status: str
+    legibility_note: str | None = None
+    test_type: str | None = None
+    test_date: str | None = None
+    validity_status: str
+    validity_note: str | None = None
+    is_shared: bool
+    uploaded_at: datetime
+    model_config = {"from_attributes": True}
+
+
+class VaultSharingUpdate(BaseModel):
+    is_shared: bool
+
+
+class SignedUrlOut(BaseModel):
+    doc_id: int
+    signed_url: str
+    expires_in_seconds: int
+
+
+class ProgramDocumentRuleCreate(BaseModel):
+    program_id: int
+    doc_type: str = Field(..., min_length=2, max_length=50)
+    title: str = Field(..., min_length=2, max_length=200)
+    is_required: bool = True
+    allowed_format: str = "pdf"
+    max_size_mb: float = Field(default=5.0, gt=0, le=50)
+    max_pages: int | None = Field(default=None, ge=1, le=200)
+    naming_pattern: str = "{student}_{doc_type}"
+
+
+class ProgramDocumentRuleOut(ProgramDocumentRuleCreate):
+    id: int
+    last_verified_at: datetime
+    program_name: str | None = None
+    university_name: str | None = None
+    model_config = {"from_attributes": True}
+
+
+class VaultChecklistItemOut(BaseModel):
+    rule_id: int
+    doc_type: str
+    title: str
+    is_required: bool
+    allowed_format: str
+    max_size_mb: float
+    max_pages: int | None = None
+    naming_pattern: str
+    is_uploaded: bool
+    matched_document_id: int | None = None
+    matched_filename: str | None = None
+    target_filename: str | None = None
+    auto_fix_notes: list[str] = []
+    warnings: list[str] = []
+
+
+class ProgramReadinessOut(BaseModel):
+    program_id: int
+    program_name: str
+    university_name: str
+    deadline: str | None = None
+    completed_required: int
+    total_required: int
+    readiness_score: int
+    can_build_cleanly: bool
+    auto_fix_count: int
+    warning_count: int
+    checklist: list[VaultChecklistItemOut]
