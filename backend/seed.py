@@ -30,6 +30,7 @@ from app.models import (
     PaidService,
 )
 from app.security import hash_password
+from seed_cost_recommendations import seed_cost_and_outcomes
 
 
 # ---------------------------------------------------------
@@ -1147,6 +1148,9 @@ def seed():
                 db.add(PaidService(**svc))
 
         db.commit()
+
+        # One-time costs (cost estimator) and demo admission outcomes.
+        seed_cost_and_outcomes(db)
 
         # Print database summary.
         print("\n========== UNIMAP DATABASE SUMMARY ==========")

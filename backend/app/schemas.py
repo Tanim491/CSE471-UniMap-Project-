@@ -605,3 +605,55 @@ class ProgramReadinessOut(BaseModel):
     auto_fix_count: int
     warning_count: int
     checklist: list[VaultChecklistItemOut]
+
+
+# ==============================================================================
+# REAL NET COST ESTIMATOR SCHEMAS (Module 2, Feature 1)
+# ==============================================================================
+LIVING_STYLE_PATTERN = "^(shared_flat|studio|dorm)$"
+
+
+class PartTimeIn(BaseModel):
+    """Part-time work inputs. Empty values fall back to the country's typical values."""
+    enabled: bool = True
+    hours_per_week: float | None = Field(None, ge=0, le=60)
+    hourly_wage: float | None = Field(None, ge=0, le=200)
+    working_weeks: int | None = Field(None, ge=0, le=52)
+
+
+class EstimateCreate(BaseModel):
+    program_id: int
+    currency: str = Field("BDT", min_length=3, max_length=3)
+    living_style: str = Field("shared_flat", pattern=LIVING_STYLE_PATTERN)
+    scholarship_id: int | None = None
+    part_time: PartTimeIn = PartTimeIn()
+
+
+class EstimateUpdate(BaseModel):
+    """Only the fields that are sent are changed ("Recalculate" button)."""
+    currency: str | None = Field(None, min_length=3, max_length=3)
+    living_style: str | None = Field(None, pattern=LIVING_STYLE_PATTERN)
+    scholarship_id: int | None = None
+    remove_scholarship: bool = False
+    part_time: PartTimeIn | None = None
+
+
+# ==============================================================================
+# RECOMMENDATIONS & ADMISSION CHANCE SCHEMAS (Module 1, Feature 2)
+# ==============================================================================
+class AcademicProfileIn(BaseModel):
+    qualification: str = Field(..., pattern="^(HSC|Bachelors|Masters)$")
+    gpa: float = Field(..., ge=0, le=4)
+    ielts: float = Field(..., ge=0, le=9)
+    field: str = Field(..., min_length=2, max_length=120)
+    preferred_countries: list[str] = Field(..., min_length=1, max_length=10)  # ISO codes, e.g. ["DE", "CA"]
+    budget_per_year_eur: float = Field(..., gt=0)
+
+
+class AnonymousOutcomeIn(BaseModel):
+    """A past applicant's result. No student id is stored with it."""
+    program_id: int
+    gpa: float = Field(..., ge=0, le=4)
+    ielts: float = Field(..., ge=0, le=9)
+    year: int = Field(..., ge=2000, le=2100)
+    admitted: bool

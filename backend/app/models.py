@@ -415,3 +415,83 @@ class ProgramDocumentRule(Base):
     last_verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     program: Mapped["Program"] = relationship("Program", foreign_keys=[program_id])
+
+
+# ==============================================================================
+# 7. REAL NET COST ESTIMATOR (Module 2, Feature 1)
+# ==============================================================================
+class OneTimeCost(Base):
+    """A cost paid once, in year 1 only (visa fee, flight, language test, setup).
+
+    Stored per country, in that country's currency (Country.currency).
+    is_hidden marks costs that university pages usually leave out.
+    """
+    __tablename__ = "one_time_costs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    country_id: Mapped[int] = mapped_column(ForeignKey("countries.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    amount: Mapped[float] = mapped_column(Float, nullable=False)
+    note: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    is_hidden: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class ExchangeRate(Base):
+    """Cache of Frankfurter rates: 1 base = rate target. One row per currency pair."""
+    __tablename__ = "exchange_rates"
+    __table_args__ = (UniqueConstraint("base", "target", name="uq_exchange_rate_pair"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    base: Mapped[str] = mapped_column(String(3), nullable=False)
+    target: Mapped[str] = mapped_column(String(3), nullable=False)
+    rate: Mapped[float] = mapped_column(Float, nullable=False)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CostEstimate(Base):
+    """A student's saved cost estimate for one program.
+
+    The inputs are stored so the estimate can be recalculated later.
+    The two totals are cached results, in the program country's currency.
+    """
+    __tablename__ = "cost_estimates"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    program_id: Mapped[int] = mapped_column(ForeignKey("programs.id", ondelete="CASCADE"), nullable=False)
+    scholarship_id: Mapped[int | None] = mapped_column(ForeignKey("scholarships.id", ondelete="SET NULL"), nullable=True)
+    living_style: Mapped[str] = mapped_column(String(20), default="shared_flat", nullable=False)  # shared_flat | studio | dorm
+    currency: Mapped[str] = mapped_column(String(3), default="BDT", nullable=False)  # student's display currency
+
+    part_time_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    hours_per_week: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    hourly_wage: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    working_weeks: Mapped[int] = mapped_column(Integer, default=40, nullable=False)
+
+    total_cost_year1: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    real_net_cost_year1: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    program: Mapped["Program"] = relationship("Program")
+    scholarship: Mapped["Scholarship | None"] = relationship("Scholarship")
+
+
+# ==============================================================================
+# 8. PERSONALIZED RECOMMENDATIONS & ADMISSION CHANCE (Module 1, Feature 2)
+# ==============================================================================
+class AcademicProfile(Base):
+    """One academic profile per student, used to recommend programs."""
+    __tablename__ = "academic_profiles"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
+    qualification: Mapped[str] = mapped_column(String(20), nullable=False)  # HSC | Bachelors | Masters
+    gpa: Mapped[float] = mapped_column(Float, nullable=False)  # 4.0 scale
+    ielts: Mapped[float] = mapped_column(Float, nullable=False)
+    field: Mapped[str] = mapped_column(String(120), nullable=False)
+    preferred_countries: Mapped[str] = mapped_column(String(120), nullable=False)  # ISO codes, e.g. "DE,CA"
+    budget_per_year_eur: Mapped[float] = mapped_column(Float, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    student: Mapped["User"] = relationship("User")

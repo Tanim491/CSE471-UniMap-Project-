@@ -16,6 +16,9 @@ import StudentVisaFundsPage from './pages/student/StudentVisaFundsPage'
 import StudentMentorsPage from './pages/student/StudentMentorsPage'
 import StudentProgramsPage from './pages/student/StudentProgramsPage'
 import StudentShortlistPage from './pages/student/StudentShortlistPage'
+import CostEstimatorPage from './pages/student/CostEstimatorPage'
+import CostBreakdownPage from './pages/student/CostBreakdownPage'
+import RecommendationsPage from './pages/student/RecommendationsPage'
 import MentorDashboard from './pages/MentorDashboard'
 import AdminDashboard from './pages/AdminDashboard'
 
@@ -82,6 +85,33 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['student']}>
                 <StudentProgramsPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/student/recommendations"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <RecommendationsPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/student/cost-estimator"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <CostEstimatorPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/student/cost-estimator/:estimateId"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <CostBreakdownPage />
               </ProtectedRoute>
             }
           />
