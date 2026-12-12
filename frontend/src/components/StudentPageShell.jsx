@@ -3,6 +3,8 @@ import { NavLink } from 'react-router-dom'
 const STUDENT_NAV_ITEMS = [
   { to: '/student/dashboard', label: 'Overview', end: true },
   { to: '/student/universities', label: 'University Search' },
+  { to: '/student/recommendations', label: 'Recommendations' },
+  { to: '/student/cost-estimator', label: 'Cost Estimator' },
   { to: '/student/scholarships', label: 'Scholarship Finder' },
   { to: '/student/visa-funds', label: 'Visa Proof of Funds' },
   { to: '/student/mentors', label: 'Mentor Matching' },
