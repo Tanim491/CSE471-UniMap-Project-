@@ -8,7 +8,14 @@ TRACKED_ALERT_FIELDS = {
     "program": {"deadline", "tuition_fee", "application_fee", "requirements"},
     "scholarship": {"deadline", "amount", "eligibility_criteria"},
     "visa_rule": {"required_documents", "part_time_work_rules", "post_study_work_rules", "processing_time"},
-    "proof_of_funds": {"min_funds_amount", "holding_period_months", "blocked_account_required", "accepted_sponsors"},
+    "proof_of_funds": {
+        "min_funds_amount",
+        "holding_period_months",
+        "blocked_account_required",
+        "accepted_sponsors",
+        "loan_accepted",
+        "depreciation_buffer_percent",
+    },
 }
 
 

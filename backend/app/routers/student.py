@@ -20,6 +20,7 @@ from app.models import (
     AdmissionOutcome,
     VaultDocument,
     ProgramDocumentRule,
+    ProofOfFundsRule,
 )
 from app.schemas import (
     AlertOut,
@@ -39,6 +40,8 @@ from app.schemas import (
     VaultSharingUpdate,
     SignedUrlOut,
     ProgramReadinessOut,
+    ProofOfFundsPublicOut,
+    ProofOfFundsSimulateIn,
 )
 from app.services.roadmap_service import (
     check_and_send_deadline_reminders,
@@ -54,6 +57,14 @@ from app.services.vault_service import (
     read_vault_file,
     store_vault_file,
     verify_signed_download_token,
+)
+from app.services.proof_of_funds_service import (
+    GUIDANCE_DISCLAIMER,
+    ProofOfFundsError,
+    evaluate_scenario,
+    prepare_rates,
+    select_rule,
+    supported_currency_codes,
 )
 
 from itertools import combinations
@@ -1095,3 +1106,134 @@ def download_vault_package(
             "Cache-Control": "no-store",
         },
     )
+# =========================================================
+# VISA PROOF OF FUNDS
+# =========================================================
+
+def _public_rule(rule: ProofOfFundsRule, country: Country) -> ProofOfFundsPublicOut:
+    return ProofOfFundsPublicOut(
+        id=rule.id,
+        country_id=rule.country_id,
+        country_name=country.name,
+        min_funds_amount=rule.min_funds_amount,
+        currency=rule.currency,
+        holding_period_months=rule.holding_period_months,
+        accepted_sponsors=rule.accepted_sponsors,
+        blocked_account_required=rule.blocked_account_required,
+        loan_accepted=rule.loan_accepted,
+        depreciation_buffer_percent=rule.depreciation_buffer_percent,
+        official_source_url=rule.official_source_url,
+        last_verified_at=rule.last_verified_at,
+    )
+
+
+@router.get("/proof-of-funds/rules", response_model=list[ProofOfFundsPublicOut])
+def list_proof_of_funds_rules(
+    db: Session = Depends(get_db),
+    _: User = Depends(student_only),
+):
+    rows = (
+        db.query(ProofOfFundsRule, Country)
+        .join(Country, ProofOfFundsRule.country_id == Country.id)
+        .order_by(Country.name, ProofOfFundsRule.id.desc())
+        .all()
+    )
+    return [_public_rule(rule, country) for rule, country in rows]
+
+
+@router.get("/proof-of-funds/currencies")
+def list_proof_of_funds_currencies(_: User = Depends(student_only)):
+    codes, source_name = supported_currency_codes()
+    return {
+        "provider": "Frankfurter",
+        "source": source_name,
+        "currencies": sorted(codes),
+        "note": (
+            "Rates come from the European Central Bank via Frankfurter. "
+            "Bangladeshi taka (BDT) is not in that feed; enter those funds in USD or another listed currency."
+            if source_name == "frankfurter"
+            else "The live currency list could not be loaded. Common Frankfurter currencies are shown instead."
+        ),
+    }
+
+
+@router.post("/proof-of-funds/simulate")
+def simulate_proof_of_funds(
+    payload: ProofOfFundsSimulateIn,
+    db: Session = Depends(get_db),
+    _: User = Depends(student_only),
+):
+    country = db.get(Country, payload.country_id)
+    if not country:
+        raise HTTPException(status_code=404, detail="Destination country not found.")
+
+    candidates = (
+        db.query(ProofOfFundsRule)
+        .filter(ProofOfFundsRule.country_id == country.id)
+        .all()
+    )
+    rule = select_rule(candidates)
+    if not rule:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No proof-of-funds rule has been published for {country.name} yet.",
+        )
+
+    program_context = None
+    if payload.program_id is not None:
+        program = db.get(Program, payload.program_id)
+        if not program:
+            raise HTTPException(status_code=404, detail="Program not found.")
+        university = db.get(University, program.university_id)
+        if not university or university.country_id != country.id:
+            raise HTTPException(
+                status_code=400,
+                detail="That program is not in the selected destination country.",
+            )
+        program_context = {
+            "id": program.id,
+            "name": program.name,
+            "university_name": university.name,
+            "tuition_fee": program.tuition_fee,
+            "currency": country.currency,
+            "note": (
+                "Tuition is shown for planning only. The compliance score uses the "
+                "visa proof-of-funds rule, not the full program cost."
+            ),
+        }
+
+    sources = [item.model_dump() for item in payload.sources]
+    try:
+        rates = prepare_rates(sources, rule.currency)
+        baseline = evaluate_scenario(
+            rule,
+            sources,
+            uses_blocked_account=payload.uses_blocked_account,
+            rates=rates,
+        )
+        stress = None
+        if payload.stress and (
+            payload.stress.currency_fall_percent > 0
+            or payload.stress.living_cost_rise_percent > 0
+        ):
+            stress = evaluate_scenario(
+                rule,
+                sources,
+                uses_blocked_account=payload.uses_blocked_account,
+                rates=rates,
+                currency_fall_percent=payload.stress.currency_fall_percent,
+                living_cost_rise_percent=payload.stress.living_cost_rise_percent,
+            )
+    except ProofOfFundsError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+    return {
+        "country_id": country.id,
+        "country_name": country.name,
+        "rule_id": rule.id,
+        "rule": _public_rule(rule, country),
+        "program": program_context,
+        "baseline": baseline,
+        "stress": stress,
+        "disclaimer": GUIDANCE_DISCLAIMER,
+    }

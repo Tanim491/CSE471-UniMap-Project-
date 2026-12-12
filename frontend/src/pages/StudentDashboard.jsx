@@ -115,6 +115,14 @@ export default function StudentDashboard() {
       cta: 'Find Scholarships →',
     },
     {
+      title: 'Visa Proof-of-Funds Simulator',
+      badge: 'Compliance & Stress Test',
+      badgeColor: 'bg-indigo-100 text-indigo-800',
+      description: 'Check savings, loans, sponsors & scholarships against destination visa rules with live FX rates and risk stress tests.',
+      to: '/student/visa-funds',
+      cta: 'Check Visa Readiness →',
+    },
+    {
       title: 'Student-Mentor Matching',
       badge: 'Free Guidance ($0)',
       badgeColor: 'bg-emerald-100 text-emerald-800',

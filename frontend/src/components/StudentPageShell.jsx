@@ -4,6 +4,7 @@ const STUDENT_NAV_ITEMS = [
   { to: '/student/dashboard', label: 'Overview', end: true },
   { to: '/student/universities', label: 'University Search' },
   { to: '/student/scholarships', label: 'Scholarship Finder' },
+  { to: '/student/visa-funds', label: 'Visa Proof of Funds' },
   { to: '/student/mentors', label: 'Mentor Matching' },
   { to: '/student/programs', label: 'Program Search' },
   { to: '/student/shortlist', label: 'Shortlist & Alerts' },

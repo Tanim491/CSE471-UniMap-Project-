@@ -3,15 +3,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
-from app.database import Base, SessionLocal, engine, ensure_shortlist_columns
-from app.routers import auth, admin, student
-from app.services.roadmap_service import check_and_send_deadline_reminders
-from app.database import Base, engine
+from app.database import Base, SessionLocal, engine, ensure_all_columns
 from app.routers import auth, admin, student, mentorship
+from app.services.roadmap_service import check_and_send_deadline_reminders
 
 # Create tables on startup (swap to Alembic migrations once schema stabilizes)
 Base.metadata.create_all(bind=engine)
-ensure_shortlist_columns()
+ensure_all_columns()
 
 
 async def _deadline_reminder_loop() -> None:

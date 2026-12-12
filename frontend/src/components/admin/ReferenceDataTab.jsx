@@ -86,10 +86,11 @@ const ENTITIES = {
       { key: 'country_id', label: 'Country ID', type: 'number', required: true },
       { key: 'min_funds_amount', label: 'Min Funds Amount', type: 'number', required: true },
       { key: 'currency', label: 'Currency', type: 'text', required: true },
-      { key: 'holding_period_months', label: 'Holding Period (Months)', type: 'number' },
+      { key: 'holding_period_months', label: 'Holding Period (Months)', type: 'number', default: 0 },
       { key: 'accepted_sponsors', label: 'Accepted Sponsors', type: 'text' },
       { key: 'blocked_account_required', label: 'Blocked Account Required', type: 'checkbox' },
-      { key: 'loan_accepted', label: 'Loan Accepted', type: 'checkbox' },
+      { key: 'loan_accepted', label: 'Loan Accepted', type: 'checkbox', default: true },
+      { key: 'depreciation_buffer_percent', label: 'Depreciation Buffer %', type: 'number', default: 5 },
       { key: 'official_source_url', label: 'Official Source URL', type: 'text' },
     ],
   },
@@ -107,7 +108,8 @@ export default function ReferenceDataTab() {
   const resetForm = (key = entityKey) => {
     const initial = {}
     ENTITIES[key].fields.forEach((f) => {
-      initial[f.key] = f.type === 'checkbox' ? false : ''
+      if (f.type === 'checkbox') initial[f.key] = Boolean(f.default)
+      else initial[f.key] = f.default ?? ''
     })
     setForm(initial)
     setEditingId(null)
@@ -129,7 +131,11 @@ export default function ReferenceDataTab() {
     config.fields.forEach((f) => {
       const val = form[f.key]
       if (f.type === 'number') {
-        payload[f.key] = val === '' || val === null ? (f.required ? 0 : null) : Number(val)
+        if (val === '' || val === null || val === undefined) {
+          payload[f.key] = f.default !== undefined ? f.default : (f.required ? 0 : null)
+        } else {
+          payload[f.key] = Number(val)
+        }
       } else if (f.type === 'checkbox') {
         payload[f.key] = Boolean(val)
       } else {

@@ -152,6 +152,7 @@ class ProofOfFundsRule(Base):
     accepted_sponsors: Mapped[str | None] = mapped_column(Text, nullable=True)
     blocked_account_required: Mapped[bool] = mapped_column(Boolean, default=False)
     loan_accepted: Mapped[bool] = mapped_column(Boolean, default=True)
+    depreciation_buffer_percent: Mapped[float] = mapped_column(Float, default=5.0, nullable=False)
     official_source_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     last_verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
