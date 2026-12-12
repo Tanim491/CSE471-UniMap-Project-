@@ -3,10 +3,12 @@ import MentorApprovalsTab from '../components/admin/MentorApprovalsTab'
 import ReferenceDataTab from '../components/admin/ReferenceDataTab'
 import ModerationTab from '../components/admin/ModerationTab'
 import ChangeLogsTab from '../components/admin/ChangeLogsTab'
+import VaultRulesTab from '../components/admin/VaultRulesTab'
 
 const TABS = [
   { id: 'mentors', label: 'Mentor Approvals' },
   { id: 'reference', label: 'Reference Data CRUD' },
+  { id: 'vault_rules', label: 'Vault Rules' },
   { id: 'moderation', label: 'Moderation Queues' },
   { id: 'logs', label: 'Change Logs & Audit' },
 ]
@@ -41,6 +43,7 @@ export default function AdminDashboard() {
 
       {activeTab === 'mentors' && <MentorApprovalsTab />}
       {activeTab === 'reference' && <ReferenceDataTab />}
+      {activeTab === 'vault_rules' && <VaultRulesTab />}
       {activeTab === 'moderation' && <ModerationTab />}
       {activeTab === 'logs' && <ChangeLogsTab />}
     </div>

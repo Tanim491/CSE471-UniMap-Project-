@@ -43,6 +43,9 @@ export default function Navbar() {
                   <NavLink to="/student/roadmap" className={navPillClass}>
                     Roadmap
                   </NavLink>
+                  <NavLink to="/student/vault" className={navPillClass}>
+                    Vault
+                  </NavLink>
                 </div>
               )}
 

@@ -1,6 +1,6 @@
 
 from datetime import date
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 
@@ -18,6 +18,8 @@ from app.models import (
     Scholarship,
     CountryTip,
     AdmissionOutcome,
+    VaultDocument,
+    ProgramDocumentRule,
 )
 from app.schemas import (
     AlertOut,
@@ -33,11 +35,25 @@ from app.schemas import (
     CountryTipOut,
     AdmissionOutcomeCreate,
     AdmissionOutcomeOut,
+    VaultDocumentOut,
+    VaultSharingUpdate,
+    SignedUrlOut,
+    ProgramReadinessOut,
 )
 from app.services.roadmap_service import (
     check_and_send_deadline_reminders,
     generate_roadmap_for_shortlist,
     generate_roadmap_ics,
+)
+from app.services.vault_service import (
+    build_application_package_zip,
+    create_signed_download_token,
+    delete_vault_file,
+    evaluate_program_readiness,
+    inspect_upload,
+    read_vault_file,
+    store_vault_file,
+    verify_signed_download_token,
 )
 
 from itertools import combinations
@@ -849,3 +865,233 @@ def get_scholarship_stacking(
         "total_combinations": len(stacking_options),
         "combinations": stacking_options,
     }
+
+
+# =========================================================
+# CENTRALIZED APPLICATION VAULT (NO RECOMMENDER EMAIL LINKS)
+# =========================================================
+
+@router.get("/vault/documents", response_model=list[VaultDocumentOut])
+def list_vault_documents(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(student_only),
+):
+    return (
+        db.query(VaultDocument)
+        .filter(VaultDocument.student_id == current_user.id)
+        .order_by(VaultDocument.uploaded_at.desc(), VaultDocument.id.desc())
+        .all()
+    )
+
+
+@router.post("/vault/documents", response_model=VaultDocumentOut, status_code=201)
+async def upload_vault_document(
+    doc_type: str = Form(...),
+    title: str = Form(""),
+    test_type: str | None = Form(default=None),
+    test_date: str | None = Form(default=None),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(student_only),
+):
+    allowed_doc_types = {
+        "transcript",
+        "test_score",
+        "passport",
+        "sop",
+        "cv",
+        "recommendation_letter",
+        "other",
+    }
+    clean_doc_type = doc_type.strip().lower()
+    if clean_doc_type not in allowed_doc_types:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid doc_type. Allowed: {', '.join(sorted(allowed_doc_types))}",
+        )
+
+    raw_bytes = await file.read()
+    filename = file.filename or f"{clean_doc_type}.pdf"
+    inspection = inspect_upload(
+        filename=filename,
+        data=raw_bytes,
+        doc_type=clean_doc_type,
+        test_type=test_type,
+        test_date=test_date,
+    )
+
+    storage_backend, storage_key = store_vault_file(
+        current_user.id,
+        filename,
+        raw_bytes,
+        inspection["mime_type"],
+    )
+
+    doc = VaultDocument(
+        student_id=current_user.id,
+        doc_type=clean_doc_type,
+        title=title.strip() or filename,
+        original_filename=filename,
+        storage_backend=storage_backend,
+        storage_key=storage_key,
+        mime_type=inspection["mime_type"],
+        file_extension=inspection["file_extension"],
+        file_size_bytes=inspection["file_size_bytes"],
+        page_count=inspection["page_count"],
+        legibility_status=inspection["legibility_status"],
+        legibility_note=inspection["legibility_note"],
+        test_type=inspection["test_type"],
+        test_date=inspection["test_date"],
+        validity_status=inspection["validity_status"],
+        validity_note=inspection["validity_note"],
+        is_shared=False,
+    )
+    db.add(doc)
+    db.commit()
+    db.refresh(doc)
+    return doc
+
+
+@router.get("/vault/documents/{doc_id}/signed-url", response_model=SignedUrlOut)
+def get_vault_signed_url(
+    doc_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(student_only),
+):
+    doc = (
+        db.query(VaultDocument)
+        .filter(
+            VaultDocument.id == doc_id,
+            VaultDocument.student_id == current_user.id,
+        )
+        .first()
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Vault document not found")
+
+    token, ttl = create_signed_download_token(doc)
+    base = str(request.base_url).rstrip("/")
+    return SignedUrlOut(
+        doc_id=doc.id,
+        signed_url=f"{base}/api/student/vault/download?token={token}",
+        expires_in_seconds=ttl,
+    )
+
+
+@router.get("/vault/download")
+def download_vault_document_signed(
+    token: str = Query(...),
+    db: Session = Depends(get_db),
+):
+    doc_id, student_id = verify_signed_download_token(token)
+    doc = (
+        db.query(VaultDocument)
+        .filter(
+            VaultDocument.id == doc_id,
+            VaultDocument.student_id == student_id,
+        )
+        .first()
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Vault document not found")
+
+    data = read_vault_file(doc)
+    return Response(
+        content=data,
+        media_type=doc.mime_type,
+        headers={
+            "Content-Disposition": f'inline; filename="{doc.original_filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.patch("/vault/documents/{doc_id}/sharing", response_model=VaultDocumentOut)
+def update_vault_sharing(
+    doc_id: int,
+    payload: VaultSharingUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(student_only),
+):
+    doc = (
+        db.query(VaultDocument)
+        .filter(
+            VaultDocument.id == doc_id,
+            VaultDocument.student_id == current_user.id,
+        )
+        .first()
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Vault document not found")
+
+    doc.is_shared = payload.is_shared
+    db.commit()
+    db.refresh(doc)
+    return doc
+
+
+@router.delete("/vault/documents/{doc_id}")
+def delete_vault_document(
+    doc_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(student_only),
+):
+    doc = (
+        db.query(VaultDocument)
+        .filter(
+            VaultDocument.id == doc_id,
+            VaultDocument.student_id == current_user.id,
+        )
+        .first()
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Vault document not found")
+
+    delete_vault_file(doc)
+    db.delete(doc)
+    db.commit()
+    return {"deleted": True}
+
+
+@router.get("/vault/readiness", response_model=list[ProgramReadinessOut])
+def get_vault_readiness(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(student_only),
+):
+    shortlists = (
+        db.query(StudentShortlist)
+        .filter(StudentShortlist.student_id == current_user.id)
+        .order_by(StudentShortlist.created_at.desc())
+        .all()
+    )
+    results = []
+    for item in shortlists:
+        program = db.get(Program, item.program_id)
+        if not program:
+            continue
+        results.append(evaluate_program_readiness(db, current_user, program))
+    db.commit()
+    return results
+
+
+@router.get("/vault/package/{program_id}.zip")
+def download_vault_package(
+    program_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(student_only),
+):
+    program = db.get(Program, program_id)
+    if not program:
+        raise HTTPException(status_code=404, detail="Program not found")
+
+    zip_bytes, pkg_name = build_application_package_zip(db, current_user, program)
+    db.commit()
+    return Response(
+        content=zip_bytes,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{pkg_name}"',
+            "Cache-Control": "no-store",
+        },
+    )

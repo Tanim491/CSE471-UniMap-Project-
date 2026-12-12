@@ -6,7 +6,7 @@ from app.dependencies import require_roles
 from app.models import (
     User, Country, City, University, Program, Scholarship,
     VisaRule, ProofOfFundsRule, PolicyChange, CountryTip,
-    AdmissionOutcome, ChangeLog,
+    AdmissionOutcome, ChangeLog, ProgramDocumentRule,
 )
 from app.schemas import (
     UserOut, MentorDecisionRequest,
@@ -20,10 +20,12 @@ from app.schemas import (
     PolicyChangeCreate, PolicyChangeOut,
     CountryTipOut, AdmissionOutcomeOut,
     ModerationDecisionRequest, ChangeLogOut,
+    ProgramDocumentRuleCreate, ProgramDocumentRuleOut,
 )
 from app.services.email_service import send_mentor_decision_email
 from app.services.alert_service import log_and_alert_changes, alert_policy_change_published
 from app.services.roadmap_service import recalculate_roadmap_for_program
+from app.services.vault_service import ensure_default_rules_for_program
 
 router = APIRouter(prefix="/api/admin", tags=["Admin Panel"])
 admin_only = require_roles("admin")
@@ -522,3 +524,130 @@ def delete_outcome(outcome_id: int, db: Session = Depends(get_db), _: User = Dep
 @router.get("/change-logs", response_model=list[ChangeLogOut])
 def list_change_logs(db: Session = Depends(get_db), _: User = Depends(admin_only)):
     return db.query(ChangeLog).order_by(ChangeLog.created_at.desc()).limit(200).all()
+
+
+# ==============================================================================
+# 5. PROGRAM DOCUMENT FORMATTING RULES (CENTRALIZED APPLICATION VAULT)
+# ==============================================================================
+def _serialize_doc_rule(db: Session, rule: ProgramDocumentRule) -> ProgramDocumentRuleOut:
+    program = db.get(Program, rule.program_id)
+    university = db.get(University, program.university_id) if program else None
+    return ProgramDocumentRuleOut(
+        id=rule.id,
+        program_id=rule.program_id,
+        doc_type=rule.doc_type,
+        title=rule.title,
+        is_required=rule.is_required,
+        allowed_format=rule.allowed_format,
+        max_size_mb=rule.max_size_mb,
+        max_pages=rule.max_pages,
+        naming_pattern=rule.naming_pattern,
+        last_verified_at=rule.last_verified_at,
+        program_name=program.name if program else None,
+        university_name=university.name if university else None,
+    )
+
+
+@router.get("/document-rules", response_model=list[ProgramDocumentRuleOut])
+def list_document_rules(
+    program_id: int | None = Query(default=None),
+    db: Session = Depends(get_db),
+    _: User = Depends(admin_only),
+):
+    if program_id is not None:
+        program = db.get(Program, program_id)
+        if program:
+            ensure_default_rules_for_program(db, program)
+            db.commit()
+    q = db.query(ProgramDocumentRule)
+    if program_id is not None:
+        q = q.filter(ProgramDocumentRule.program_id == program_id)
+    rows = q.order_by(ProgramDocumentRule.program_id, ProgramDocumentRule.id).all()
+    return [_serialize_doc_rule(db, r) for r in rows]
+
+
+@router.post("/document-rules", response_model=ProgramDocumentRuleOut, status_code=201)
+def create_or_update_document_rule(
+    payload: ProgramDocumentRuleCreate,
+    db: Session = Depends(get_db),
+    _: User = Depends(admin_only),
+):
+    program = db.get(Program, payload.program_id)
+    if not program:
+        raise HTTPException(status_code=404, detail="Program not found")
+
+    ensure_default_rules_for_program(db, program)
+    clean_type = payload.doc_type.strip().lower()
+    existing = (
+        db.query(ProgramDocumentRule)
+        .filter(
+            ProgramDocumentRule.program_id == payload.program_id,
+            ProgramDocumentRule.doc_type == clean_type,
+        )
+        .first()
+    )
+    if existing:
+        existing.title = payload.title
+        existing.is_required = payload.is_required
+        existing.allowed_format = payload.allowed_format
+        existing.max_size_mb = payload.max_size_mb
+        existing.max_pages = payload.max_pages
+        existing.naming_pattern = payload.naming_pattern
+        existing.last_verified_at = _utcnow()
+        db.commit()
+        db.refresh(existing)
+        return _serialize_doc_rule(db, existing)
+
+    obj = ProgramDocumentRule(
+        program_id=payload.program_id,
+        doc_type=clean_type,
+        title=payload.title,
+        is_required=payload.is_required,
+        allowed_format=payload.allowed_format,
+        max_size_mb=payload.max_size_mb,
+        max_pages=payload.max_pages,
+        naming_pattern=payload.naming_pattern,
+        last_verified_at=_utcnow(),
+    )
+    db.add(obj)
+    db.commit()
+    db.refresh(obj)
+    return _serialize_doc_rule(db, obj)
+
+
+@router.put("/document-rules/{rule_id}", response_model=ProgramDocumentRuleOut)
+def update_document_rule(
+    rule_id: int,
+    payload: ProgramDocumentRuleCreate,
+    db: Session = Depends(get_db),
+    _: User = Depends(admin_only),
+):
+    obj = db.get(ProgramDocumentRule, rule_id)
+    if not obj:
+        raise HTTPException(status_code=404, detail="Document rule not found")
+    obj.program_id = payload.program_id
+    obj.doc_type = payload.doc_type.strip().lower()
+    obj.title = payload.title
+    obj.is_required = payload.is_required
+    obj.allowed_format = payload.allowed_format
+    obj.max_size_mb = payload.max_size_mb
+    obj.max_pages = payload.max_pages
+    obj.naming_pattern = payload.naming_pattern
+    obj.last_verified_at = _utcnow()
+    db.commit()
+    db.refresh(obj)
+    return _serialize_doc_rule(db, obj)
+
+
+@router.delete("/document-rules/{rule_id}")
+def delete_document_rule(
+    rule_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(admin_only),
+):
+    obj = db.get(ProgramDocumentRule, rule_id)
+    if not obj:
+        raise HTTPException(status_code=404, detail="Document rule not found")
+    db.delete(obj)
+    db.commit()
+    return {"deleted": True}

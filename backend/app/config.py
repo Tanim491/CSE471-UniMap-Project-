@@ -20,6 +20,13 @@ class Settings(BaseSettings):
     GOOGLE_REFRESH_TOKEN: str = ""
     GOOGLE_SERVICE_ACCOUNT_JSON: str = ""
 
+    # Centralized Application Vault (private local storage by default; optional Supabase Storage)
+    VAULT_STORAGE_DIR: str = "vault_storage"
+    VAULT_SIGNED_URL_EXPIRE_SECONDS: int = 300
+    SUPABASE_URL: str = ""
+    SUPABASE_SERVICE_KEY: str = ""
+    SUPABASE_VAULT_BUCKET: str = "application-vault"
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 

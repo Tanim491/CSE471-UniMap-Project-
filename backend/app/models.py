@@ -363,3 +363,54 @@ class PaidService(Base):
     badge_label: Mapped[str] = mapped_column(String(60), default="Labeled Paid Service", nullable=False)
     cta_note: Mapped[str | None] = mapped_column(String(255), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+
+# ==============================================================================
+# 6. CENTRALIZED APPLICATION VAULT & ADMIN DOCUMENT FORMATTING RULES
+# ==============================================================================
+class VaultDocument(Base):
+    __tablename__ = "vault_documents"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    doc_type: Mapped[str] = mapped_column(String(50), nullable=False)  # transcript | test_score | passport | sop | cv | recommendation_letter | other
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    storage_backend: Mapped[str] = mapped_column(String(30), default="local", nullable=False)  # local | supabase
+    storage_key: Mapped[str] = mapped_column(String(500), nullable=False)
+    mime_type: Mapped[str] = mapped_column(String(120), nullable=False)
+    file_extension: Mapped[str] = mapped_column(String(20), nullable=False)
+    file_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    page_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    # Automated verification checks
+    legibility_status: Mapped[str] = mapped_column(String(20), default="passed", nullable=False)  # passed | warning | failed
+    legibility_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    test_type: Mapped[str | None] = mapped_column(String(40), nullable=True)  # IELTS | TOEFL | GRE | GMAT | SAT
+    test_date: Mapped[str | None] = mapped_column(String(20), nullable=True)  # YYYY-MM-DD
+    validity_status: Mapped[str] = mapped_column(String(20), default="n/a", nullable=False)  # n/a | valid | expiring_soon | expired
+    validity_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # Privacy: shared with no one unless student chooses
+    is_shared: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    student: Mapped["User"] = relationship("User", foreign_keys=[student_id])
+
+
+class ProgramDocumentRule(Base):
+    __tablename__ = "program_document_rules"
+    __table_args__ = (UniqueConstraint("program_id", "doc_type", name="uq_program_doc_rule"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    program_id: Mapped[int] = mapped_column(ForeignKey("programs.id", ondelete="CASCADE"), nullable=False, index=True)
+    doc_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    is_required: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    allowed_format: Mapped[str] = mapped_column(String(80), default="pdf", nullable=False)  # e.g. "pdf" or "pdf,jpg,png"
+    max_size_mb: Mapped[float] = mapped_column(Float, default=5.0, nullable=False)
+    max_pages: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    naming_pattern: Mapped[str] = mapped_column(String(160), default="{student}_{doc_type}", nullable=False)
+    last_verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    program: Mapped["Program"] = relationship("Program", foreign_keys=[program_id])
