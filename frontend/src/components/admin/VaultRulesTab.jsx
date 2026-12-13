@@ -12,7 +12,6 @@ export default function VaultRulesTab() {
     is_required: true,
     allowed_format: 'pdf',
     max_size_mb: 5,
-    max_pages: 6,
     naming_pattern: '{student}_Transcript',
   })
 
@@ -49,7 +48,7 @@ export default function VaultRulesTab() {
       is_required: form.is_required,
       allowed_format: form.allowed_format,
       max_size_mb: Number(form.max_size_mb),
-      max_pages: form.max_pages ? Number(form.max_pages) : null,
+      max_pages: null,
       naming_pattern: form.naming_pattern,
     })
     setNotice('Program document formatting rule saved.')
@@ -140,15 +139,6 @@ export default function VaultRulesTab() {
           />
 
           <input
-            type="number"
-            min="1"
-            value={form.max_pages}
-            onChange={(e) => setForm({ ...form, max_pages: e.target.value })}
-            placeholder="Max Pages (optional)"
-            className="px-3 py-2 rounded-lg border border-slate-300 text-sm"
-          />
-
-          <input
             type="text"
             required
             value={form.naming_pattern}
@@ -194,8 +184,7 @@ export default function VaultRulesTab() {
                     {r.title} ({r.doc_type}) — {r.is_required ? 'Required' : 'Optional'}
                   </p>
                   <p className="text-slate-500">
-                    {r.program_name} • Format: {r.allowed_format} • Max {r.max_size_mb} MB
-                    {r.max_pages ? ` • Max ${r.max_pages} pages` : ''} • Naming: {r.naming_pattern}
+                    {r.program_name} • Format: {r.allowed_format} • Max {r.max_size_mb} MB • Naming: {r.naming_pattern}
                   </p>
                 </div>
                 <button

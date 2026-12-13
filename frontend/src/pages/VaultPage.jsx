@@ -545,8 +545,7 @@ export default function VaultPage() {
                                 </span>
                               </p>
                               <p className="text-[11px] text-neutral-400">
-                                Rule: {item.allowed_format.toUpperCase()} • Max {item.max_size_mb} MB
-                                {item.max_pages ? ` • Max ${item.max_pages} pages` : ''} • Naming:{' '}
+                                Rule: {item.allowed_format.toUpperCase()} • Max {item.max_size_mb} MB • Naming:{' '}
                                 <code>{item.naming_pattern}</code>
                               </p>
                             </div>
