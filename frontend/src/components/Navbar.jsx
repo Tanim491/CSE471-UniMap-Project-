@@ -77,6 +77,12 @@ export default function Navbar() {
               >
                 Apply as Mentor
               </Link>
+              <Link
+                to="/register/partner"
+                className="px-3.5 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 font-medium"
+              >
+                Partner Sign Up
+              </Link>
             </>
           )}
         </div>

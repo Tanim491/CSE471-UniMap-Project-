@@ -28,6 +28,9 @@ from app.models import (
     MentorProfile,
     MentorSlot,
     PaidService,
+    PlatformSetting,
+    PartnerAgency,
+    PartnerService,
 )
 from app.security import hash_password
 from seed_cost_recommendations import seed_cost_and_outcomes
@@ -1152,6 +1155,144 @@ def seed():
         # One-time costs (cost estimator) and demo admission outcomes.
         seed_cost_and_outcomes(db)
 
+        # ---------------------------------------------------------
+        # 9. PARTNER AGENCY MARKETPLACE & COMMISSION SETTINGS
+        # ---------------------------------------------------------
+        commission_setting = (
+            db.query(PlatformSetting)
+            .filter(PlatformSetting.key == "partner_commission_rate")
+            .first()
+        )
+        if not commission_setting:
+            db.add(PlatformSetting(key="partner_commission_rate", value="10.0"))
+
+        partner_specs = [
+            {
+                "email": "partner@edubridge.com",
+                "owner_name": "Rashedul Islam",
+                "phone": "+8801712345678",
+                "business_name": "EduBridge Global Advisory",
+                "categories": "Visa Assistance, IELTS Preparation, Blocked Account",
+                "service_areas": "Germany, Canada, United Kingdom",
+                "website": "https://edubridge.example.com",
+                "description": "Verified study-abroad visa documentation, German blocked account setup, and IELTS crash courses.",
+                "supporting_document_url": "https://edubridge.example.com/license-2026.pdf",
+                "supporting_document_name": "EduBridge_Trade_License_2026.pdf",
+                "verification_status": "approved",
+                "services": [
+                    {
+                        "title": "Germany Student Visa & Blocked Account Complete Setup",
+                        "category": "Visa Assistance",
+                        "destination_country": "Germany",
+                        "description": "End-to-end German national visa packet audit, Sperrkonto opening walkthrough, and embassy checklist verification.",
+                        "price_usd": 149.0,
+                        "duration_label": "2 weeks",
+                        "deliverables": "Blocked account setup, SOP/motivation review, visa folder audit",
+                        "is_sponsored": True,
+                        "sponsored_label": "Sponsored",
+                    },
+                    {
+                        "title": "IELTS Academic 4-Week Score Booster (Band 7.5+)",
+                        "category": "IELTS Preparation",
+                        "destination_country": "All Destinations",
+                        "description": "8 live mock speaking/writing evaluations with band-descriptor feedback.",
+                        "price_usd": 99.0,
+                        "duration_label": "4 weeks",
+                        "deliverables": "4 writing reviews, 4 speaking mocks, study plan",
+                        "is_sponsored": False,
+                        "sponsored_label": None,
+                    },
+                    {
+                        "title": "UK & Canada Study Permit Document Check",
+                        "category": "Visa Assistance",
+                        "destination_country": "Canada",
+                        "description": "Proof-of-funds review, sponsor affidavit templates, and SOP for visa officers.",
+                        "price_usd": 120.0,
+                        "duration_label": "10 days",
+                        "deliverables": "Financial affidavit checklist, SOP review, submission check",
+                        "is_sponsored": False,
+                        "sponsored_label": None,
+                    },
+                ],
+            },
+            {
+                "email": "partner.pending@finpath.com",
+                "owner_name": "Farhana Akter",
+                "phone": "+8801811223344",
+                "business_name": "FinPath Education Loans",
+                "categories": "Education Loans, Cross-Border Payment",
+                "service_areas": "United Kingdom, Australia, Canada",
+                "website": "https://finpath.example.com",
+                "description": "Student education loan advisory and international tuition wire guidance.",
+                "supporting_document_url": "https://finpath.example.com/registration.pdf",
+                "supporting_document_name": "FinPath_Registration_Cert.pdf",
+                "verification_status": "pending",
+                "services": [],
+            },
+        ]
+
+        for pspec in partner_specs:
+            puser = db.query(User).filter(User.email == pspec["email"]).first()
+            if not puser:
+                puser = User(
+                    name=pspec["owner_name"],
+                    email=pspec["email"],
+                    phone=pspec["phone"],
+                    password_hash=hash_password("Partner123!"),
+                    role="partner",
+                    is_verified=True,
+                )
+                db.add(puser)
+                db.flush()
+
+            agency = db.query(PartnerAgency).filter(PartnerAgency.user_id == puser.id).first()
+            if not agency:
+                agency = PartnerAgency(
+                    user_id=puser.id,
+                    business_name=pspec["business_name"],
+                    categories=pspec["categories"],
+                    contact_email=pspec["email"],
+                    contact_phone=pspec["phone"],
+                    website=pspec["website"],
+                    service_areas=pspec["service_areas"],
+                    description=pspec["description"],
+                    supporting_document_url=pspec["supporting_document_url"],
+                    supporting_document_name=pspec["supporting_document_name"],
+                    verification_status=pspec["verification_status"],
+                    verified_at=datetime.now(timezone.utc) if pspec["verification_status"] == "approved" else None,
+                )
+                db.add(agency)
+                db.flush()
+
+            for svc_data in pspec["services"]:
+                exists = (
+                    db.query(PartnerService)
+                    .filter(
+                        PartnerService.agency_id == agency.id,
+                        PartnerService.title == svc_data["title"],
+                    )
+                    .first()
+                )
+                if not exists:
+                    db.add(
+                        PartnerService(
+                            agency_id=agency.id,
+                            title=svc_data["title"],
+                            category=svc_data["category"],
+                            destination_country=svc_data["destination_country"],
+                            description=svc_data["description"],
+                            price_usd=svc_data["price_usd"],
+                            duration_label=svc_data["duration_label"],
+                            deliverables=svc_data["deliverables"],
+                            is_active=True,
+                            is_sponsored=svc_data["is_sponsored"],
+                            sponsored_label=svc_data["sponsored_label"],
+                            moderation_status="approved",
+                        )
+                    )
+
+        db.commit()
+
         # Print database summary.
         print("\n========== UNIMAP DATABASE SUMMARY ==========")
         print("Countries:", db.query(Country).count())
@@ -1161,12 +1302,16 @@ def seed():
         print("Scholarships:", db.query(Scholarship).count())
         print("Approved Mentors:", db.query(MentorProfile).count())
         print("Open Mentor Slots:", db.query(MentorSlot).filter(MentorSlot.is_booked.is_(False)).count())
+        print("Partner Agencies:", db.query(PartnerAgency).count())
+        print("Partner Services:", db.query(PartnerService).count())
         print("=============================================")
         print("\nSeed completed successfully!")
         print("Admin:   admin@unimap.edu / Admin123!")
         print("Student: student@unimap.edu / Student123!")
         print("Mentor (Pending):  mentor@stanford.edu / Mentor123!")
         print("Mentor (Approved): mentor.tum@unimap.edu / Mentor123!")
+        print("Partner (Verified): partner@edubridge.com / Partner123!")
+        print("Partner (Pending):  partner.pending@finpath.com / Partner123!")
 
     finally:
         db.close()

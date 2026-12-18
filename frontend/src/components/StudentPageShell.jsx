@@ -8,6 +8,7 @@ const STUDENT_NAV_ITEMS = [
   { to: '/student/scholarships', label: 'Scholarship Finder' },
   { to: '/student/visa-funds', label: 'Visa Proof of Funds' },
   { to: '/student/mentors', label: 'Mentor Matching' },
+  { to: '/student/marketplace', label: 'Partner Marketplace' },
   { to: '/student/programs', label: 'Program Search' },
   { to: '/student/shortlist', label: 'Shortlist & Alerts' },
 ]

@@ -3,10 +3,11 @@ from sqlalchemy.orm import Session
 import jwt
 from app.config import settings
 from app.database import get_db
-from app.models import User
+from app.models import User, PartnerAgency
 from app.schemas import (
     StudentRegisterRequest,
     MentorApplyRequest,
+    PartnerRegisterRequest,
     LoginRequest,
     AuthResponse,
     RegisterResponse,
@@ -87,6 +88,51 @@ def apply_mentor(payload: MentorApplyRequest, db: Session = Depends(get_db)):
     )
 
 
+@router.post("/register/partner", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
+def register_partner(payload: PartnerRegisterRequest, db: Session = Depends(get_db)):
+    email = payload.email.lower()
+    if db.query(User).filter(User.email == email).first():
+        raise HTTPException(status_code=400, detail="An account with this email already exists")
+
+    user = User(
+        name=payload.name.strip(),
+        email=email,
+        phone=payload.phone.strip(),
+        password_hash=hash_password(payload.password),
+        role="partner",
+        is_verified=False,
+    )
+    db.add(user)
+    db.flush()
+
+    agency = PartnerAgency(
+        user_id=user.id,
+        business_name=payload.business_name.strip(),
+        categories=payload.categories.strip(),
+        contact_email=email,
+        contact_phone=payload.phone.strip(),
+        website=payload.website.strip() if payload.website else None,
+        service_areas=payload.service_areas.strip(),
+        description=payload.description.strip() if payload.description else None,
+        supporting_document_url=payload.supporting_document_url.strip() if payload.supporting_document_url else None,
+        supporting_document_name=payload.supporting_document_name.strip() if payload.supporting_document_name else None,
+        verification_status="pending",
+    )
+    db.add(agency)
+    db.commit()
+    db.refresh(user)
+
+    token = create_email_verification_token(user.id, user.email)
+    verify_link = f"{settings.FRONTEND_URL}/verify-email?token={token}"
+    send_verification_email(user.email, user.name, verify_link)
+
+    return RegisterResponse(
+        message="Partner agency registered! Verify your email; admin verification is required before publishing services.",
+        user=user,
+        dev_verification_link=verify_link if not settings.BREVO_API_KEY else None,
+    )
+
+
 @router.get("/verify-email")
 def verify_email(token: str, db: Session = Depends(get_db)):
     try:
@@ -109,6 +155,8 @@ def verify_email(token: str, db: Session = Depends(get_db)):
 
     if user.role == "mentor" and user.mentor_status != "approved":
         return {"message": "Email verified! Your mentor account is awaiting admin approval."}
+    if user.role == "partner":
+        return {"message": "Email verified! You can now log in to your Partner Dashboard. Service publishing unlocks after admin verification."}
     return {"message": "Email verified successfully! You can now log in."}
 
 

@@ -92,3 +92,23 @@ def send_mentorship_notification_email(
         f"<p>Log in to Unimap to manage your mentorship session or download the .ics calendar invite.</p>"
     )
     send_email(to_email, f"[Unimap Mentorship] {subject}", html)
+
+
+def send_partner_decision_email(to_email: str, business_name: str, decision: str, note: str | None = None) -> None:
+    note_html = f"<p><b>Admin Note:</b> {note}</p>" if note else ""
+    html = (
+        f"<p>Hello {business_name},</p>"
+        f"<p>Your Unimap Partner Agency verification status has been updated to <b>{decision}</b>.</p>"
+        f"{note_html}"
+        f"<p>Log in to your Partner Dashboard to manage your profile and services.</p>"
+    )
+    send_email(to_email, f"Unimap Partner Verification: {decision.title()}", html)
+
+
+def send_partner_inquiry_email(to_email: str, recipient_name: str, subject: str, body: str) -> None:
+    html = (
+        f"<p>Hi {recipient_name},</p>"
+        f"<p>{body}</p>"
+        f"<p>Log in to Unimap to reply and track your inquiry status.</p>"
+    )
+    send_email(to_email, f"[Unimap Marketplace] {subject}", html)

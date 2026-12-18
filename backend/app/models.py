@@ -495,3 +495,162 @@ class AcademicProfile(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     student: Mapped["User"] = relationship("User")
+
+
+# ==============================================================================
+# 9. PARTNER AGENCY SERVICE MARKETPLACE, LEAD PIPELINE & REFERRAL BILLING
+# ==============================================================================
+class PlatformSetting(Base):
+    __tablename__ = "platform_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    key: Mapped[str] = mapped_column(String(80), unique=True, nullable=False, index=True)
+    value: Mapped[str] = mapped_column(String(255), nullable=False)
+    updated_by_admin_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class PartnerAgency(Base):
+    __tablename__ = "partner_agencies"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
+    business_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    categories: Mapped[str] = mapped_column(String(300), nullable=False)
+    contact_email: Mapped[str] = mapped_column(String(255), nullable=False)
+    contact_phone: Mapped[str] = mapped_column(String(60), nullable=False)
+    website: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    service_areas: Mapped[str] = mapped_column(String(300), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    supporting_document_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    supporting_document_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    supporting_document_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    verification_status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False)  # pending | approved | rejected | suspended
+    verification_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    profile_views: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    user: Mapped["User"] = relationship("User", foreign_keys=[user_id])
+    services: Mapped[list["PartnerService"]] = relationship("PartnerService", back_populates="agency", cascade="all, delete-orphan")
+    inquiries: Mapped[list["PartnerInquiry"]] = relationship("PartnerInquiry", back_populates="agency", cascade="all, delete-orphan")
+    invoices: Mapped[list["CommissionInvoice"]] = relationship("CommissionInvoice", back_populates="agency", cascade="all, delete-orphan")
+    reviews: Mapped[list["PartnerReview"]] = relationship("PartnerReview", back_populates="agency", cascade="all, delete-orphan")
+
+
+class PartnerService(Base):
+    __tablename__ = "partner_services"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    agency_id: Mapped[int] = mapped_column(ForeignKey("partner_agencies.id", ondelete="CASCADE"), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    category: Mapped[str] = mapped_column(String(80), nullable=False)
+    destination_country: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    price_usd: Mapped[float] = mapped_column(Float, nullable=False)
+    duration_label: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    deliverables: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    is_sponsored: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    sponsored_label: Mapped[str | None] = mapped_column(String(80), default="Sponsored", nullable=True)
+    moderation_status: Mapped[str] = mapped_column(String(20), default="approved", nullable=False)  # approved | flagged | removed
+    moderation_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    view_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    agency: Mapped["PartnerAgency"] = relationship("PartnerAgency", back_populates="services")
+    inquiries: Mapped[list["PartnerInquiry"]] = relationship("PartnerInquiry", back_populates="service", cascade="all, delete-orphan")
+    reviews: Mapped[list["PartnerReview"]] = relationship("PartnerReview", back_populates="service", cascade="all, delete-orphan")
+
+
+class PartnerInquiry(Base):
+    __tablename__ = "partner_inquiries"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    service_id: Mapped[int] = mapped_column(ForeignKey("partner_services.id", ondelete="CASCADE"), nullable=False, index=True)
+    agency_id: Mapped[int] = mapped_column(ForeignKey("partner_agencies.id", ondelete="CASCADE"), nullable=False, index=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    request_type: Mapped[str] = mapped_column(String(20), default="inquiry", nullable=False)  # inquiry | booking
+    status: Mapped[str] = mapped_column(String(20), default="New", nullable=False)  # New | Contacted | Booked | Completed | Lost
+    destination_country: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    preferred_timeline: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    initial_message: Mapped[str] = mapped_column(Text, nullable=False)
+    quoted_price_usd: Mapped[float] = mapped_column(Float, nullable=False)
+    booked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    service: Mapped["PartnerService"] = relationship("PartnerService", back_populates="inquiries")
+    agency: Mapped["PartnerAgency"] = relationship("PartnerAgency", back_populates="inquiries")
+    student: Mapped["User"] = relationship("User", foreign_keys=[student_id])
+    messages: Mapped[list["PartnerInquiryMessage"]] = relationship(
+        "PartnerInquiryMessage",
+        back_populates="inquiry",
+        cascade="all, delete-orphan",
+        order_by="PartnerInquiryMessage.created_at.asc()",
+    )
+    review: Mapped["PartnerReview | None"] = relationship("PartnerReview", back_populates="inquiry", uselist=False, cascade="all, delete-orphan")
+    invoice: Mapped["CommissionInvoice | None"] = relationship("CommissionInvoice", back_populates="inquiry", uselist=False, cascade="all, delete-orphan")
+
+
+class PartnerInquiryMessage(Base):
+    __tablename__ = "partner_inquiry_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    inquiry_id: Mapped[int] = mapped_column(ForeignKey("partner_inquiries.id", ondelete="CASCADE"), nullable=False, index=True)
+    sender_user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    sender_role: Mapped[str] = mapped_column(String(20), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    inquiry: Mapped["PartnerInquiry"] = relationship("PartnerInquiry", back_populates="messages")
+    sender: Mapped["User"] = relationship("User", foreign_keys=[sender_user_id])
+
+
+class PartnerReview(Base):
+    __tablename__ = "partner_reviews"
+    __table_args__ = (UniqueConstraint("inquiry_id", name="uq_partner_review_inquiry"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    inquiry_id: Mapped[int] = mapped_column(ForeignKey("partner_inquiries.id", ondelete="CASCADE"), unique=True, nullable=False)
+    service_id: Mapped[int] = mapped_column(ForeignKey("partner_services.id", ondelete="CASCADE"), nullable=False, index=True)
+    agency_id: Mapped[int] = mapped_column(ForeignKey("partner_agencies.id", ondelete="CASCADE"), nullable=False, index=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    rating: Mapped[int] = mapped_column(Integer, nullable=False)
+    review_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    moderation_status: Mapped[str] = mapped_column(String(20), default="visible", nullable=False)  # visible | hidden | removed
+    moderation_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    inquiry: Mapped["PartnerInquiry"] = relationship("PartnerInquiry", back_populates="review")
+    service: Mapped["PartnerService"] = relationship("PartnerService", back_populates="reviews")
+    agency: Mapped["PartnerAgency"] = relationship("PartnerAgency", back_populates="reviews")
+    student: Mapped["User"] = relationship("User", foreign_keys=[student_id])
+
+
+class CommissionInvoice(Base):
+    __tablename__ = "commission_invoices"
+    __table_args__ = (UniqueConstraint("inquiry_id", name="uq_commission_invoice_inquiry"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    invoice_number: Mapped[str] = mapped_column(String(40), unique=True, nullable=False)
+    inquiry_id: Mapped[int] = mapped_column(ForeignKey("partner_inquiries.id", ondelete="CASCADE"), unique=True, nullable=False)
+    agency_id: Mapped[int] = mapped_column(ForeignKey("partner_agencies.id", ondelete="CASCADE"), nullable=False, index=True)
+    service_id: Mapped[int] = mapped_column(ForeignKey("partner_services.id", ondelete="CASCADE"), nullable=False)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    booking_amount: Mapped[float] = mapped_column(Float, nullable=False)
+    commission_rate: Mapped[float] = mapped_column(Float, nullable=False)
+    commission_amount: Mapped[float] = mapped_column(Float, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="Pending", nullable=False)  # Pending | Paid | Cancelled
+    admin_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    inquiry: Mapped["PartnerInquiry"] = relationship("PartnerInquiry", back_populates="invoice")
+    agency: Mapped["PartnerAgency"] = relationship("PartnerAgency", back_populates="invoices")
+    service: Mapped["PartnerService"] = relationship("PartnerService", foreign_keys=[service_id])
+    student: Mapped["User"] = relationship("User", foreign_keys=[student_id])

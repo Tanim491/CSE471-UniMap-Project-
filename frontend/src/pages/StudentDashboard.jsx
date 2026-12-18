@@ -135,6 +135,14 @@ export default function StudentDashboard() {
       cta: 'Match with Mentors →',
     },
     {
+      title: 'Partner Service Marketplace',
+      badge: 'Verified Agencies',
+      badgeColor: 'bg-indigo-50 text-indigo-700',
+      description: 'Browse verified agencies for IELTS prep, visa support, and education loans, send inquiries, and review completed bookings.',
+      to: '/student/marketplace',
+      cta: 'Browse Services →',
+    },
+    {
       title: 'Program Search',
       badge: `${programs.length} Programs`,
       badgeColor: 'bg-slate-100 text-slate-700',

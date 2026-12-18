@@ -5,6 +5,7 @@ import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
 import RegisterStudentPage from './pages/RegisterStudentPage'
 import RegisterMentorPage from './pages/RegisterMentorPage'
+import RegisterPartnerPage from './pages/RegisterPartnerPage'
 import VerifyEmailPage from './pages/VerifyEmailPage'
 import StudentDashboard from './pages/StudentDashboard'
 import ShortlistPage from './pages/ShortlistPage'
@@ -14,12 +15,14 @@ import StudentUniversitiesPage from './pages/student/StudentUniversitiesPage'
 import StudentScholarshipsPage from './pages/student/StudentScholarshipsPage'
 import StudentVisaFundsPage from './pages/student/StudentVisaFundsPage'
 import StudentMentorsPage from './pages/student/StudentMentorsPage'
+import StudentMarketplacePage from './pages/student/StudentMarketplacePage'
 import StudentProgramsPage from './pages/student/StudentProgramsPage'
 import StudentShortlistPage from './pages/student/StudentShortlistPage'
 import CostEstimatorPage from './pages/student/CostEstimatorPage'
 import CostBreakdownPage from './pages/student/CostBreakdownPage'
 import RecommendationsPage from './pages/student/RecommendationsPage'
 import MentorDashboard from './pages/MentorDashboard'
+import PartnerDashboard from './pages/PartnerDashboard'
 import AdminDashboard from './pages/AdminDashboard'
 
 
@@ -33,6 +36,7 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register/student" element={<RegisterStudentPage />} />
           <Route path="/register/mentor" element={<RegisterMentorPage />} />
+          <Route path="/register/partner" element={<RegisterPartnerPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
 
           <Route
@@ -76,6 +80,15 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['student']}>
                 <StudentMentorsPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/student/marketplace"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <StudentMarketplacePage />
               </ProtectedRoute>
             }
           />
@@ -148,6 +161,15 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['mentor']}>
                 <MentorDashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/partner/dashboard"
+            element={
+              <ProtectedRoute allowedRoles={['partner']}>
+                <PartnerDashboard />
               </ProtectedRoute>
             }
           />

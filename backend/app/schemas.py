@@ -657,3 +657,242 @@ class AnonymousOutcomeIn(BaseModel):
     ielts: float = Field(..., ge=0, le=9)
     year: int = Field(..., ge=2000, le=2100)
     admitted: bool
+
+
+# ==============================================================================
+# PARTNER AGENCY SERVICE MARKETPLACE, LEAD PIPELINE & REFERRAL BILLING SCHEMAS
+# ==============================================================================
+class PartnerRegisterRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120)
+    email: EmailStr
+    password: str = Field(..., min_length=6, max_length=128)
+    phone: str = Field(..., min_length=5, max_length=40)
+    business_name: str = Field(..., min_length=2, max_length=200)
+    categories: str = Field(..., min_length=2, max_length=300)
+    service_areas: str = Field(..., min_length=2, max_length=300)
+    website: str | None = Field(default=None, max_length=255)
+    description: str | None = Field(default=None, max_length=2000)
+    supporting_document_url: str | None = Field(default=None, max_length=500)
+    supporting_document_name: str | None = Field(default=None, max_length=255)
+
+
+class PartnerProfileUpdate(BaseModel):
+    business_name: str = Field(..., min_length=2, max_length=200)
+    categories: str = Field(..., min_length=2, max_length=300)
+    contact_email: EmailStr
+    contact_phone: str = Field(..., min_length=5, max_length=60)
+    website: str | None = Field(default=None, max_length=255)
+    service_areas: str = Field(..., min_length=2, max_length=300)
+    description: str | None = Field(default=None, max_length=2000)
+    supporting_document_url: str | None = Field(default=None, max_length=500)
+    supporting_document_name: str | None = Field(default=None, max_length=255)
+
+
+class PartnerAgencyOut(BaseModel):
+    id: int
+    user_id: int
+    owner_name: str | None = None
+    business_name: str
+    categories: str
+    contact_email: str
+    contact_phone: str
+    website: str | None = None
+    service_areas: str
+    description: str | None = None
+    supporting_document_url: str | None = None
+    supporting_document_name: str | None = None
+    has_uploaded_document: bool = False
+    verification_status: str
+    verification_note: str | None = None
+    verified_at: datetime | None = None
+    profile_views: int = 0
+    average_rating: float | None = None
+    review_count: int = 0
+    created_at: datetime
+    updated_at: datetime
+
+
+class PartnerVerificationDecision(BaseModel):
+    decision: str = Field(..., pattern="^(approved|rejected|suspended|pending)$")
+    verification_note: str | None = Field(default=None, max_length=1000)
+
+
+class PartnerServiceCreate(BaseModel):
+    title: str = Field(..., min_length=3, max_length=200)
+    category: str = Field(..., min_length=2, max_length=80)
+    destination_country: str = Field(..., min_length=2, max_length=120)
+    description: str = Field(..., min_length=10, max_length=3000)
+    price_usd: float = Field(..., gt=0, le=100000)
+    duration_label: str | None = Field(default=None, max_length=100)
+    deliverables: str | None = Field(default=None, max_length=2000)
+    is_active: bool = True
+    is_sponsored: bool = False
+    sponsored_label: str | None = Field(default="Sponsored", max_length=80)
+
+
+class PartnerServiceModerationRequest(BaseModel):
+    moderation_status: str = Field(..., pattern="^(approved|flagged|removed)$")
+    moderation_note: str | None = Field(default=None, max_length=1000)
+    is_sponsored: bool | None = None
+    sponsored_label: str | None = Field(default=None, max_length=80)
+
+
+class PartnerServiceOut(BaseModel):
+    id: int
+    agency_id: int
+    business_name: str
+    agency_verified: bool
+    agency_verification_status: str
+    agency_categories: str
+    agency_service_areas: str
+    title: str
+    category: str
+    destination_country: str
+    description: str
+    price_usd: float
+    duration_label: str | None = None
+    deliverables: str | None = None
+    is_active: bool
+    is_sponsored: bool
+    sponsored_label: str | None = None
+    moderation_status: str
+    moderation_note: str | None = None
+    view_count: int = 0
+    average_rating: float | None = None
+    review_count: int = 0
+    created_at: datetime
+    updated_at: datetime
+
+
+class PartnerInquiryCreate(BaseModel):
+    service_id: int
+    request_type: str = Field(default="inquiry", pattern="^(inquiry|booking)$")
+    destination_country: str | None = Field(default=None, max_length=120)
+    preferred_timeline: str | None = Field(default=None, max_length=100)
+    message: str = Field(..., min_length=5, max_length=2000)
+
+
+class PartnerInquiryStatusUpdate(BaseModel):
+    status: str = Field(..., pattern="^(New|Contacted|Booked|Completed|Lost)$")
+
+
+class PartnerMessageCreate(BaseModel):
+    body: str = Field(..., min_length=1, max_length=2000)
+
+
+class PartnerMessageOut(BaseModel):
+    id: int
+    inquiry_id: int
+    sender_user_id: int
+    sender_name: str
+    sender_role: str
+    body: str
+    created_at: datetime
+
+
+class PartnerReviewCreate(BaseModel):
+    rating: int = Field(..., ge=1, le=5)
+    review_text: str | None = Field(default=None, max_length=1500)
+
+
+class PartnerReviewModerationRequest(BaseModel):
+    moderation_status: str = Field(..., pattern="^(visible|hidden|removed)$")
+    moderation_note: str | None = Field(default=None, max_length=1000)
+
+
+class PartnerReviewOut(BaseModel):
+    id: int
+    inquiry_id: int
+    service_id: int
+    service_title: str | None = None
+    agency_id: int
+    business_name: str | None = None
+    student_id: int
+    student_name: str
+    rating: int
+    review_text: str | None = None
+    moderation_status: str
+    moderation_note: str | None = None
+    created_at: datetime
+
+
+class CommissionRateUpdate(BaseModel):
+    commission_rate: float = Field(..., ge=0.0, le=50.0)
+
+
+class CommissionInvoiceStatusUpdate(BaseModel):
+    status: str = Field(..., pattern="^(Pending|Paid|Cancelled)$")
+    admin_note: str | None = Field(default=None, max_length=1000)
+
+
+class CommissionInvoiceOut(BaseModel):
+    id: int
+    invoice_number: str
+    inquiry_id: int
+    agency_id: int
+    business_name: str
+    service_id: int
+    service_title: str
+    student_id: int
+    student_name: str
+    booking_amount: float
+    commission_rate: float
+    commission_amount: float
+    status: str
+    admin_note: str | None = None
+    issued_at: datetime
+    paid_at: datetime | None = None
+    updated_at: datetime
+
+
+class PartnerInquiryOut(BaseModel):
+    id: int
+    service_id: int
+    service_title: str
+    service_category: str
+    agency_id: int
+    business_name: str
+    agency_verified: bool
+    student_id: int
+    student_name: str
+    student_email: str
+    request_type: str
+    status: str
+    destination_country: str | None = None
+    preferred_timeline: str | None = None
+    initial_message: str
+    quoted_price_usd: float
+    booked_at: datetime | None = None
+    completed_at: datetime | None = None
+    created_at: datetime
+    updated_at: datetime
+    messages: list[PartnerMessageOut] = []
+    review: PartnerReviewOut | None = None
+    invoice: CommissionInvoiceOut | None = None
+    can_review: bool = False
+
+
+class PartnerAnalyticsOut(BaseModel):
+    agency_id: int
+    business_name: str
+    verification_status: str
+    profile_views: int
+    service_views: int
+    total_services: int
+    active_services: int
+    total_inquiries: int
+    new_leads: int
+    contacted_leads: int
+    booked_leads: int
+    completed_leads: int
+    lost_leads: int
+    total_bookings: int
+    booking_conversion_rate: float
+    completion_conversion_rate: float
+    gross_completed_revenue: float
+    current_commission_rate: float
+    total_commission_pending: float
+    total_commission_paid: float
+    total_commission_cancelled: float
+    average_rating: float | None = None
+    review_count: int

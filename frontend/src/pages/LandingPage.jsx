@@ -27,6 +27,12 @@ export default function LandingPage() {
           Apply as Mentor
         </Link>
         <Link
+          to="/register/partner"
+          className="px-6 py-3 rounded-xl bg-white border border-slate-300 hover:border-emerald-500 text-slate-800 font-semibold"
+        >
+          Partner Agency Portal
+        </Link>
+        <Link
           to="/login"
           className="px-6 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold"
         >

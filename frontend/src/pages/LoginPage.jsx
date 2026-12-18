@@ -72,6 +72,7 @@ export default function LoginPage() {
         <p>Admin: admin@unimap.edu / Admin123!</p>
         <p>Student: student@unimap.edu / Student123!</p>
         <p>Mentor: mentor@stanford.edu / Mentor123!</p>
+        <p>Partner: partner@edubridge.com / Partner123!</p>
       </div>
 
       <p className="mt-4 text-sm text-center text-slate-600">

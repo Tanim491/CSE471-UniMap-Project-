@@ -4,9 +4,11 @@ import ReferenceDataTab from '../components/admin/ReferenceDataTab'
 import ModerationTab from '../components/admin/ModerationTab'
 import ChangeLogsTab from '../components/admin/ChangeLogsTab'
 import VaultRulesTab from '../components/admin/VaultRulesTab'
+import PartnerManagementTab from '../components/admin/PartnerManagementTab'
 
 const TABS = [
   { id: 'mentors', label: 'Mentor Approvals' },
+  { id: 'partners', label: 'Partner Marketplace' },
   { id: 'reference', label: 'Reference Data CRUD' },
   { id: 'vault_rules', label: 'Vault Rules' },
   { id: 'moderation', label: 'Moderation Queues' },
@@ -42,6 +44,7 @@ export default function AdminDashboard() {
       </div>
 
       {activeTab === 'mentors' && <MentorApprovalsTab />}
+      {activeTab === 'partners' && <PartnerManagementTab />}
       {activeTab === 'reference' && <ReferenceDataTab />}
       {activeTab === 'vault_rules' && <VaultRulesTab />}
       {activeTab === 'moderation' && <ModerationTab />}
