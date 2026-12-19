@@ -27,6 +27,7 @@ import AdminDashboard from './pages/AdminDashboard'
 import SupervisorsPage from './pages/student/SupervisorsPage'
 import VisaGuidePage from './pages/student/VisaGuidePage'
 import ArrivalGuidePage from './pages/student/ArrivalGuidePage'
+import JobsPage from './pages/student/JobsPage'
 
 
 export default function App() {
@@ -209,6 +210,15 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['student']}>
                 <ArrivalGuidePage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/student/jobs"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <JobsPage />
               </ProtectedRoute>
             }
           />
