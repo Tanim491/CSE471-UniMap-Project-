@@ -654,3 +654,73 @@ class CommissionInvoice(Base):
     agency: Mapped["PartnerAgency"] = relationship("PartnerAgency", back_populates="invoices")
     service: Mapped["PartnerService"] = relationship("PartnerService", foreign_keys=[service_id])
     student: Mapped["User"] = relationship("User", foreign_keys=[student_id])
+
+
+# ==============================================================================
+# 10. CITY LIFE COMPARISON (Module 1, Feature 4) - Kamran
+# ==============================================================================
+class CityLifeSnapshot(Base):
+    """Public "starting standard" data for one city, from free open APIs.
+
+    The first students see real living standards (climate, shops, transport,
+    healthcare near campus) before any student has reviewed the city.
+    Refreshed when older than 30 days.
+    """
+    __tablename__ = "city_life_snapshots"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    city_id: Mapped[int] = mapped_column(ForeignKey("cities.id", ondelete="CASCADE"), unique=True, nullable=False)
+    # Climate of the last full year (Open-Meteo archive API)
+    avg_temp_c: Mapped[float | None] = mapped_column(Float, nullable=True)
+    warmest_month_c: Mapped[float | None] = mapped_column(Float, nullable=True)
+    coldest_month_c: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rainy_days_per_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Places within 2 km of the main campus (OpenStreetMap Overpass API)
+    supermarkets: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    transit_stops: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    healthcare_places: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    source: Mapped[str] = mapped_column(String(255), default="")
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CityCostReport(Base):
+    """A student's own monthly costs in a city (one report per student per city),
+    in the city's local currency. Shown as an average once 5 reports exist."""
+    __tablename__ = "city_cost_reports"
+    __table_args__ = (UniqueConstraint("student_id", "city_id", name="uq_city_cost_report"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    city_id: Mapped[int] = mapped_column(ForeignKey("cities.id", ondelete="CASCADE"), nullable=False, index=True)
+    monthly_rent: Mapped[float] = mapped_column(Float, nullable=False)
+    monthly_food: Mapped[float] = mapped_column(Float, nullable=False)
+    monthly_transport: Mapped[float] = mapped_column(Float, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+# ==============================================================================
+# 11. APPLICATION DECISION & OFFER TRACKER (Module 3, Feature 4) - Kamran
+# ==============================================================================
+class ApplicationDecision(Base):
+    """The result of one application: waiting, admitted, waitlisted or rejected.
+
+    scholarship_offer = money per year the university offered with the admit,
+    in the program country's currency. reply_by = last day to accept the offer.
+    """
+    __tablename__ = "application_decisions"
+    __table_args__ = (UniqueConstraint("student_id", "program_id", name="uq_decision_student_program"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    program_id: Mapped[int] = mapped_column(ForeignKey("programs.id", ondelete="CASCADE"), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="waiting", nullable=False)  # waiting | admitted | waitlisted | rejected
+    decided_on: Mapped[str | None] = mapped_column(String(10), nullable=True)  # YYYY-MM-DD
+    reply_by: Mapped[str | None] = mapped_column(String(10), nullable=True)  # YYYY-MM-DD
+    scholarship_offer: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    outcome_shared: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    program: Mapped["Program"] = relationship("Program")

@@ -34,6 +34,7 @@ from app.models import (
 )
 from app.security import hash_password
 from seed_cost_recommendations import seed_cost_and_outcomes
+from seed_city_life_decisions import seed_city_life_and_decisions
 
 
 # ---------------------------------------------------------
@@ -1154,6 +1155,7 @@ def seed():
 
         # One-time costs (cost estimator) and demo admission outcomes.
         seed_cost_and_outcomes(db)
+        seed_city_life_and_decisions(db)
 
         # ---------------------------------------------------------
         # 9. PARTNER AGENCY MARKETPLACE & COMMISSION SETTINGS

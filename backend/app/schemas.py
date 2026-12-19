@@ -912,3 +912,24 @@ class PartnerAnalyticsOut(BaseModel):
     total_commission_cancelled: float
     average_rating: float | None = None
     review_count: int
+
+
+# ==============================================================================
+# CITY LIFE COMPARISON (Module 1, Feature 4) - Kamran
+# ==============================================================================
+class CityCostReportIn(BaseModel):
+    """My real monthly costs in a city, in the city's local currency."""
+    monthly_rent: float = Field(..., gt=0, le=20000)
+    monthly_food: float = Field(..., gt=0, le=10000)
+    monthly_transport: float = Field(..., ge=0, le=5000)
+
+
+# ==============================================================================
+# APPLICATION DECISION & OFFER TRACKER (Module 3, Feature 4) - Kamran
+# ==============================================================================
+class DecisionIn(BaseModel):
+    status: str = Field(..., pattern="^(waiting|admitted|waitlisted|rejected)$")
+    decided_on: str | None = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    reply_by: str | None = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    scholarship_offer: float = Field(0.0, ge=0, le=1_000_000)  # per year, local currency
+    notes: str | None = Field(None, max_length=1000)
