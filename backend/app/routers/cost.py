@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.dependencies import require_roles
-from app.models import City, CostEstimate, Scholarship, User
+from app.models import City, CostEstimate, Program, Scholarship, User
 from app.schemas import EstimateCreate, EstimateUpdate
 from app.services import cost_service as costs
 
@@ -102,6 +102,31 @@ def estimator_options(program_id: int, db: Session = Depends(get_db), _: User = 
             for s in scholarships
         ],
     }
+
+
+# ---------------------------------------------------------------------------
+# Real net cost of every program with the default inputs (shared flat,
+# no scholarship, typical part-time work). Used by the Discover list, the
+# map and the compare table, so each card can show its real yearly price.
+# ---------------------------------------------------------------------------
+@router.get("/programs/net-costs")
+def program_net_costs(db: Session = Depends(get_db), _: User = Depends(student_only)):
+    eur_to_bdt = costs.get_rate(db, "EUR", "BDT")["rate"]
+    out = []
+    for program in db.query(Program).all():
+        _, _, country = costs.program_location(db, program)
+        part_time = costs.resolve_part_time(country, {"enabled": True})
+        result = costs.calculate(db, program, "shared_flat", None, part_time, "EUR")
+        net_eur = result["year_1"]["in_your_currency"]["real_net_cost"]
+        out.append({
+            "program_id": program.id,
+            "local_currency": result["local_currency"],
+            "years": result["program"]["years"],
+            "real_net_cost_local": result["year_1"]["real_net_cost"],
+            "real_net_cost_eur": net_eur,
+            "real_net_cost_bdt": costs.money(net_eur * eur_to_bdt),
+        })
+    return out
 
 
 # ---------------------------------------------------------------------------

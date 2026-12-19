@@ -11,7 +11,8 @@ import StudentDashboard from './pages/StudentDashboard'
 import ShortlistPage from './pages/ShortlistPage'
 import RoadmapPage from './pages/RoadmapPage'
 import VaultPage from './pages/VaultPage'
-import StudentUniversitiesPage from './pages/student/StudentUniversitiesPage'
+import DiscoverPage from './pages/student/DiscoverPage'
+import ComparePage from './pages/student/ComparePage'
 import StudentScholarshipsPage from './pages/student/StudentScholarshipsPage'
 import StudentVisaFundsPage from './pages/student/StudentVisaFundsPage'
 import StudentMentorsPage from './pages/student/StudentMentorsPage'
@@ -57,7 +58,16 @@ export default function App() {
             path="/student/universities"
             element={
               <ProtectedRoute allowedRoles={['student']}>
-                <StudentUniversitiesPage />
+                <DiscoverPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/student/compare"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <ComparePage />
               </ProtectedRoute>
             }
           />
