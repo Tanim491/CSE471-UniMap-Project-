@@ -25,6 +25,7 @@ from app.schemas import (
 from app.services.email_service import send_mentor_decision_email
 from app.services.alert_service import log_and_alert_changes, alert_policy_change_published
 from app.services.roadmap_service import recalculate_roadmap_for_program
+from app.services.realtime_university_service import sync_live_deadlines
 from app.services.vault_service import ensure_default_rules_for_program
 
 router = APIRouter(prefix="/api/admin", tags=["Admin Panel"])
@@ -246,6 +247,14 @@ def delete_program(item_id: int, db: Session = Depends(get_db), _: User = Depend
     db.delete(obj)
     db.commit()
     return {"deleted": True}
+
+
+@router.post("/programs/sync-live-deadlines")
+def admin_sync_all_program_deadlines(
+    db: Session = Depends(get_db),
+    admin: User = Depends(admin_only),
+):
+    return sync_live_deadlines(db, force=True, actor_id=admin.id)
 
 
 # --- SCHOLARSHIPS (Logs deadline/amount/eligibility changes) ---

@@ -173,7 +173,7 @@ export default function VaultPage() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-white">
-              Centralized Application Vault
+              Document Vault
             </h1>
             <p className="text-sm text-neutral-400 mt-1">
               Upload documents once to private storage with automated checks, track per-program readiness, and build formatted submission packages.

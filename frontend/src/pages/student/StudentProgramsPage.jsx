@@ -11,6 +11,37 @@ export default function StudentProgramsPage() {
   const [degreeFilter, setDegreeFilter] = useState('')
   const [fieldFilter, setFieldFilter] = useState('')
   const [notice, setNotice] = useState('')
+  const [liveQuery, setLiveQuery] = useState({ name: '', country: '' })
+  const [liveUniversities, setLiveUniversities] = useState([])
+  const [searchingLive, setSearchingLive] = useState(false)
+  const [syncingDeadlines, setSyncingDeadlines] = useState(false)
+
+  const syncProgramDeadlines = async () => {
+    setSyncingDeadlines(true)
+    try {
+      const res = await api.post('/api/student/programs/sync-live-deadlines')
+      await loadData()
+      setNotice(
+        `Live deadline sync checked ${res.data.checked} program(s) and updated ${res.data.updated} deadline(s).`
+      )
+    } finally {
+      setSyncingDeadlines(false)
+    }
+  }
+
+  const searchLiveDirectory = async (e) => {
+    e.preventDefault()
+    setSearchingLive(true)
+    try {
+      const params = {}
+      if (liveQuery.name.trim()) params.name = liveQuery.name.trim()
+      if (liveQuery.country.trim()) params.country = liveQuery.country.trim()
+      const res = await api.get('/api/student/programs/live-universities', { params })
+      setLiveUniversities(res.data)
+    } finally {
+      setSearchingLive(false)
+    }
+  }
 
   const loadData = async () => {
     try {
@@ -72,7 +103,15 @@ export default function StudentProgramsPage() {
       title="Program Search"
       subtitle="Browse verified degree programs, filter by degree level or field, and add programs to your shortlist for automatic alerts."
       actions={
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={syncProgramDeadlines}
+            disabled={syncingDeadlines}
+            className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-50"
+          >
+            {syncingDeadlines ? 'Syncing Deadlines...' : 'Sync Live Deadlines'}
+          </button>
           <Link
             to="/student/shortlist"
             className="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs sm:text-sm font-semibold"
@@ -150,9 +189,13 @@ export default function StudentProgramsPage() {
                         {p.degree_level}
                       </span>
                     </div>
-                    <p className="text-xs text-indigo-700 font-medium mt-0.5">{p.field}</p>
+                    <p className="text-xs text-indigo-700 font-medium mt-0.5">
+                      {p.university_name ? `${p.university_name} · ` : ''}{p.field}
+                      {p.country_name ? ` (${p.country_name})` : ''}
+                    </p>
                     <p className="text-xs text-slate-500 mt-1.5">
-                      Tuition: ${p.tuition_fee} • App Fee: ${p.application_fee} • Deadline: {p.deadline || 'TBA'}
+                      Tuition: {p.tuition_fee} {p.currency || ''}
+                      {p.tuition_fee_bdt ? ` (≈ ${Math.round(p.tuition_fee_bdt).toLocaleString()} BDT)` : ''} • App Fee: {p.application_fee} {p.currency || ''} • Deadline: {p.deadline || 'TBA'}
                     </p>
                     {p.requirements && (
                       <p className="text-xs text-slate-600 mt-1.5 line-clamp-2">{p.requirements}</p>
@@ -173,6 +216,68 @@ export default function StudentProgramsPage() {
                 </div>
               )
             })}
+          </div>
+        )}
+      </section>
+
+      {/* Live Global University Directory (Hipo + OpenAlex) */}
+      <section className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">
+            Live Global University Directory (Hipo + OpenAlex)
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Look up real-time universities worldwide by name or country with official website links.
+          </p>
+        </div>
+
+        <form onSubmit={searchLiveDirectory} className="grid sm:grid-cols-3 gap-2">
+          <input
+            type="text"
+            value={liveQuery.name}
+            onChange={(e) => setLiveQuery({ ...liveQuery, name: e.target.value })}
+            placeholder="University keyword (e.g., Munich, Toronto)"
+            className="px-3 py-2 rounded-lg border border-slate-300 text-sm"
+          />
+          <input
+            type="text"
+            value={liveQuery.country}
+            onChange={(e) => setLiveQuery({ ...liveQuery, country: e.target.value })}
+            placeholder="Country (e.g., Germany, Canada)"
+            className="px-3 py-2 rounded-lg border border-slate-300 text-sm"
+          />
+          <button
+            type="submit"
+            disabled={searchingLive}
+            className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium cursor-pointer"
+          >
+            {searchingLive ? 'Searching Live...' : 'Search Live Universities'}
+          </button>
+        </form>
+
+        {liveUniversities.length > 0 && (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {liveUniversities.map((u, idx) => (
+              <div key={`${u.name}-${idx}`} className="p-3 rounded-xl border border-slate-200 bg-slate-50 text-xs space-y-1">
+                <p className="font-semibold text-slate-900">{u.name}</p>
+                <p className="text-slate-600">
+                  {u.state_province ? `${u.state_province}, ` : ''}{u.country || 'International'}
+                </p>
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-[11px] text-slate-400">{u.source}</span>
+                  {u.website && (
+                    <a
+                      href={u.website}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-indigo-700 font-semibold hover:underline"
+                    >
+                      Visit site
+                    </a>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </section>

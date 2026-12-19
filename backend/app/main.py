@@ -11,6 +11,7 @@ import app.models_arrival  # noqa: F401
 import app.models_jobs  # noqa: F401
 import app.models_housing  # noqa: F401
 from app.services.roadmap_service import check_and_send_deadline_reminders
+from app.services.realtime_university_service import sync_live_deadlines
 
 # Create tables on startup (swap to Alembic migrations once schema stabilizes)
 Base.metadata.create_all(bind=engine)
@@ -18,11 +19,12 @@ ensure_all_columns()
 
 
 async def _deadline_reminder_loop() -> None:
-    """Periodically check 14-day and 3-day shortlist deadlines in the background."""
+    """Periodically sync live program deadlines and send 14-day / 3-day reminders."""
     while True:
         try:
             db = SessionLocal()
             try:
+                sync_live_deadlines(db, force=False)
                 check_and_send_deadline_reminders(db)
             finally:
                 db.close()

@@ -132,6 +132,19 @@ export default function RoadmapPage() {
     }
   }
 
+  const syncLiveDeadlines = async () => {
+    setBusyAction('sync')
+    try {
+      const res = await api.post('/api/student/roadmap/sync-live-deadlines')
+      await loadShortlists()
+      setNotice(
+        `Checked ${res.data.checked} program(s) against live university sources — updated ${res.data.updated} deadline(s) & ${res.data.roadmaps_adjusted} roadmap(s).`
+      )
+    } finally {
+      setBusyAction('')
+    }
+  }
+
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-neutral-950 text-white py-10 px-4">
       <div className="max-w-5xl mx-auto space-y-6">
@@ -224,6 +237,11 @@ export default function RoadmapPage() {
                         >
                           {task.title}
                         </p>
+                        {task.holiday_warning && (
+                          <p className="text-[11px] text-amber-300 mt-0.5">
+                            ⚠ {task.holiday_warning}
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -248,15 +266,22 @@ export default function RoadmapPage() {
 
                 {/* Final Application Deadline Row (Red Flag, matching TV-3) */}
                 <div className="px-4 py-3.5 rounded-xl bg-neutral-950/90 border border-rose-900/50 flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <span className="w-5 h-5 flex items-center justify-center text-rose-500 font-bold">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-5 h-5 flex items-center justify-center text-rose-500 font-bold shrink-0">
                       ⚑
                     </span>
-                    <span className="text-sm font-medium text-neutral-100">
-                      Application deadline
-                    </span>
+                    <div className="min-w-0">
+                      <span className="text-sm font-medium text-neutral-100 block">
+                        Application deadline
+                      </span>
+                      {activeShortlist.deadline_holiday_warning && (
+                        <span className="text-[11px] text-amber-300">
+                          ⚠ {activeShortlist.deadline_holiday_warning}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <span className="text-xs font-semibold text-rose-400">
+                  <span className="text-xs font-semibold text-rose-400 shrink-0">
                     {formatDisplayDate(activeShortlist.deadline)}
                   </span>
                 </div>
@@ -326,6 +351,32 @@ export default function RoadmapPage() {
                       : 'All dated tasks completed!'}
                   </p>
                 </div>
+
+                {/* Live Public Holidays Card (Nager.Date) */}
+                {activeShortlist.upcoming_holidays?.length > 0 && (
+                  <div className="p-4 rounded-xl bg-neutral-950/90 border border-neutral-800 space-y-1.5">
+                    <h2 className="text-sm font-semibold text-white">
+                      Holidays in {activeShortlist.country_name}
+                    </h2>
+                    <ul className="space-y-1 text-[11px] text-neutral-400">
+                      {activeShortlist.upcoming_holidays.slice(0, 4).map((h) => (
+                        <li key={`${h.date}-${h.name}`} className="flex justify-between gap-2">
+                          <span className="truncate">{h.name}</span>
+                          <span className="text-neutral-300 shrink-0">{formatDisplayDate(h.date)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* SYNC LIVE DEADLINES button */}
+                <button
+                  onClick={syncLiveDeadlines}
+                  disabled={busyAction === 'sync'}
+                  className="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold tracking-wider uppercase cursor-pointer transition disabled:opacity-50"
+                >
+                  {busyAction === 'sync' ? 'SYNCING LIVE DEADLINES...' : 'SYNC LIVE DEADLINES'}
+                </button>
 
                 {/* DOWNLOAD .ICS button */}
                 <button
