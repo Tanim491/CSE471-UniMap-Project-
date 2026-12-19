@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react'
 import api from '../api/client'
+import { resetProgramCatalog } from '../hooks/useProgramCatalog'
 
 const AuthContext = createContext(null)
 
@@ -23,12 +24,14 @@ export function AuthProvider({ children }) {
   const login = async (email, password) => {
     const res = await api.post('/api/auth/login', { email, password })
     localStorage.setItem('unimap_token', res.data.access_token)
+    resetProgramCatalog()
     setUser(res.data.user)
     return res.data.user
   }
 
   const logout = () => {
     localStorage.removeItem('unimap_token')
+    resetProgramCatalog()
     setUser(null)
   }
 
