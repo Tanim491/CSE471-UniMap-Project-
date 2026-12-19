@@ -24,6 +24,7 @@ import RecommendationsPage from './pages/student/RecommendationsPage'
 import MentorDashboard from './pages/MentorDashboard'
 import PartnerDashboard from './pages/PartnerDashboard'
 import AdminDashboard from './pages/AdminDashboard'
+import SupervisorsPage from './pages/student/SupervisorsPage'
 
 
 export default function App() {
@@ -179,6 +180,15 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['admin']}>
                 <AdminDashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/student/supervisors"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <SupervisorsPage />
               </ProtectedRoute>
             }
           />

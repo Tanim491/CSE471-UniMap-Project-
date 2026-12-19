@@ -11,6 +11,7 @@ const STUDENT_NAV_ITEMS = [
   { to: '/student/marketplace', label: 'Partner Marketplace' },
   { to: '/student/programs', label: 'Program Search' },
   { to: '/student/shortlist', label: 'Shortlist & Alerts' },
+  { to: '/student/supervisors', label: 'Find Supervisors' },
 ]
 
 export default function StudentPageShell({ title, subtitle, actions, children }) {
