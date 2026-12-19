@@ -22,6 +22,8 @@ import StudentShortlistPage from './pages/student/StudentShortlistPage'
 import CostEstimatorPage from './pages/student/CostEstimatorPage'
 import CostBreakdownPage from './pages/student/CostBreakdownPage'
 import RecommendationsPage from './pages/student/RecommendationsPage'
+import CityLifePage from './pages/student/CityLifePage'
+import DecisionsPage from './pages/student/DecisionsPage'
 import MentorDashboard from './pages/MentorDashboard'
 import PartnerDashboard from './pages/PartnerDashboard'
 import AdminDashboard from './pages/AdminDashboard'
@@ -122,6 +124,24 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['student']}>
                 <RecommendationsPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/student/city-life"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <CityLifePage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/student/decisions"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <DecisionsPage />
               </ProtectedRoute>
             }
           />

@@ -19,6 +19,8 @@ const STUDENT_MAIN = [
 const STUDENT_MORE = [
   { to: '/student/dashboard', label: 'Overview' },
   { to: '/student/recommendations', label: 'Recommendations' },
+  { to: '/student/city-life', label: 'City Life' },
+  { to: '/student/decisions', label: 'Decisions & Offers' },
   { to: '/student/programs', label: 'Program Search' },
   { to: '/student/shortlist', label: 'Shortlist & Alerts' },
   { to: '/student/visa-funds', label: 'Visa Proof of Funds' },
