@@ -130,6 +130,10 @@ class ProgramOut(ProgramCreate):
     last_verified_at: datetime
     university_name: str | None = None
     country_name: str | None = None
+    currency: str | None = None
+    tuition_fee_bdt: float | None = None
+    application_fee_bdt: float | None = None
+    exchange_rate_to_bdt: float | None = None
     model_config = {"from_attributes": True}
 
 
@@ -349,6 +353,7 @@ class RoadmapTaskOut(BaseModel):
     program_name: str | None = None
     university_name: str | None = None
     program_deadline: str | None = None
+    holiday_warning: str | None = None
     model_config = {"from_attributes": True}
 
 
@@ -375,9 +380,20 @@ class ShortlistOut(BaseModel):
     program_name: str | None = None
     university_name: str | None = None
     country_name: str | None = None
+    country_iso: str | None = None
     degree_level: str | None = None
     deadline: str | None = None
     requirements: str | None = None
+    currency: str | None = None
+    tuition_fee: float | None = None
+    tuition_fee_bdt: float | None = None
+    application_fee: float | None = None
+    application_fee_bdt: float | None = None
+    university_image_url: str | None = None
+    university_summary: str | None = None
+    university_website: str | None = None
+    deadline_holiday_warning: str | None = None
+    upcoming_holidays: list[dict] = []
     tasks: list[RoadmapTaskOut] = []
     model_config = {"from_attributes": True}
 

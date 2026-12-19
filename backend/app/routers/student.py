@@ -48,6 +48,14 @@ from app.services.roadmap_service import (
     generate_roadmap_for_shortlist,
     generate_roadmap_ics,
 )
+from app.services.realtime_university_service import (
+    check_date_holiday,
+    get_country_holidays,
+    get_university_wiki_info,
+    live_currency_rate,
+    search_live_universities,
+    sync_live_deadlines,
+)
 from app.services.vault_service import (
     build_application_package_zip,
     create_signed_download_token,
@@ -307,24 +315,52 @@ def browse_programs(
         .order_by(Program.name, University.name)
         .all()
     )
-    return [
-        ProgramOut(
-            id=program.id,
-            university_id=program.university_id,
-            name=program.name,
-            degree_level=program.degree_level,
-            field=program.field,
-            tuition_fee=program.tuition_fee,
-            application_fee=program.application_fee,
-            deadline=program.deadline,
-            requirements=program.requirements,
-            language=program.language,
-            last_verified_at=program.last_verified_at,
-            university_name=university.name if university else None,
-            country_name=country.name if country else None,
+    rate_cache: dict[str, tuple[str, float]] = {}
+    out: list[ProgramOut] = []
+    for program, university, country in rows:
+        curr_code = country.currency if country else "USD"
+        if curr_code not in rate_cache:
+            rate_cache[curr_code] = live_currency_rate(db, curr_code, "BDT")
+        src_curr, rate = rate_cache[curr_code]
+        out.append(
+            ProgramOut(
+                id=program.id,
+                university_id=program.university_id,
+                name=program.name,
+                degree_level=program.degree_level,
+                field=program.field,
+                tuition_fee=program.tuition_fee,
+                application_fee=program.application_fee,
+                deadline=program.deadline,
+                requirements=program.requirements,
+                language=program.language,
+                last_verified_at=program.last_verified_at,
+                university_name=university.name if university else None,
+                country_name=country.name if country else None,
+                currency=src_curr,
+                tuition_fee_bdt=round((program.tuition_fee or 0) * rate, 2),
+                application_fee_bdt=round((program.application_fee or 0) * rate, 2),
+                exchange_rate_to_bdt=round(rate, 4),
+            )
         )
-        for program, university, country in rows
-    ]
+    return out
+
+
+@router.get("/programs/live-universities")
+def browse_live_global_universities(
+    name: str | None = Query(default=None, max_length=100),
+    country: str | None = Query(default=None, max_length=80),
+    _: User = Depends(student_only),
+):
+    return search_live_universities(name=name, country=country)
+
+
+@router.post("/programs/sync-live-deadlines")
+def sync_all_program_deadlines_for_student(
+    db: Session = Depends(get_db),
+    _: User = Depends(student_only),
+):
+    return sync_live_deadlines(db, force=True)
 
 
 @router.get("/countries", response_model=list[CountryOut])
@@ -343,6 +379,7 @@ def _serialize_task(
     task: RoadmapTask,
     program: Program | None = None,
     university: University | None = None,
+    holidays_by_date: dict[str, str] | None = None,
 ) -> RoadmapTaskOut:
     return RoadmapTaskOut(
         id=task.id,
@@ -359,6 +396,7 @@ def _serialize_task(
         program_name=program.name if program else None,
         university_name=university.name if university else None,
         program_deadline=program.deadline if program else None,
+        holiday_warning=check_date_holiday(task.due_date, holidays_by_date or {}),
     )
 
 
@@ -381,6 +419,31 @@ def _serialize_shortlist(db: Session, item: StudentShortlist) -> ShortlistOut:
         key=lambda t: (t.due_date is None, t.due_date or "", -t.offset_days, t.id),
     )
 
+    wiki = get_university_wiki_info(university.name if university else None)
+    src_curr, rate = live_currency_rate(db, country.currency if country else "USD", "BDT")
+
+    holidays_by_date: dict[str, str] = {}
+    all_holidays: list[dict] = []
+    if country and country.iso_code:
+        years = {date.today().year}
+        if program and program.deadline and len(program.deadline) >= 4 and program.deadline[:4].isdigit():
+            years.add(int(program.deadline[:4]))
+        for t in tasks_sorted:
+            if t.due_date and len(t.due_date) >= 4 and t.due_date[:4].isdigit():
+                years.add(int(t.due_date[:4]))
+        for y in sorted(years):
+            h_rows = get_country_holidays(country.iso_code, y)
+            all_holidays.extend(h_rows)
+            for h in h_rows:
+                if h.get("date") and h.get("name"):
+                    holidays_by_date[h["date"]] = h["name"]
+
+    today_iso = date.today().isoformat()
+    upcoming_holidays = [
+        h for h in sorted(all_holidays, key=lambda x: x.get("date") or "")
+        if (h.get("date") or "") >= today_iso
+    ][:5]
+
     return ShortlistOut(
         id=item.id,
         student_id=item.student_id,
@@ -393,10 +456,21 @@ def _serialize_shortlist(db: Session, item: StudentShortlist) -> ShortlistOut:
         program_name=program.name if program else None,
         university_name=university.name if university else None,
         country_name=country.name if country else None,
+        country_iso=country.iso_code if country else None,
         degree_level=program.degree_level if program else None,
         deadline=program.deadline if program else None,
         requirements=program.requirements if program else None,
-        tasks=[_serialize_task(t, program, university) for t in tasks_sorted],
+        currency=src_curr,
+        tuition_fee=program.tuition_fee if program else None,
+        tuition_fee_bdt=round((program.tuition_fee or 0) * rate, 2) if program else None,
+        application_fee=program.application_fee if program else None,
+        application_fee_bdt=round((program.application_fee or 0) * rate, 2) if program else None,
+        university_image_url=wiki.get("thumbnail_url"),
+        university_summary=wiki.get("summary"),
+        university_website=university.website if university else None,
+        deadline_holiday_warning=check_date_holiday(program.deadline if program else None, holidays_by_date),
+        upcoming_holidays=upcoming_holidays,
+        tasks=[_serialize_task(t, program, university, holidays_by_date) for t in tasks_sorted],
     )
 
 
@@ -675,6 +749,20 @@ def trigger_deadline_reminders(
         reference_date=ref_date,
         student_id=current_user.id,
     )
+
+
+@router.post("/roadmap/sync-live-deadlines")
+def sync_shortlist_live_deadlines(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(student_only),
+):
+    program_ids = [
+        row.program_id
+        for row in db.query(StudentShortlist)
+        .filter(StudentShortlist.student_id == current_user.id)
+        .all()
+    ]
+    return sync_live_deadlines(db, program_ids=program_ids, force=True)
 
 
 # =========================================================

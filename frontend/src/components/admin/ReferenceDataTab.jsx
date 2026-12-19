@@ -102,6 +102,20 @@ export default function ReferenceDataTab() {
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState({})
   const [message, setMessage] = useState('')
+  const [syncing, setSyncing] = useState(false)
+
+  const syncAllDeadlines = async () => {
+    setSyncing(true)
+    try {
+      const res = await api.post('/api/admin/programs/sync-live-deadlines')
+      await load('programs')
+      setMessage(
+        `Synced ${res.data.checked} program(s) automatically from live sources: ${res.data.updated} deadline(s) updated & ${res.data.roadmaps_adjusted} student roadmap(s) adjusted.`
+      )
+    } finally {
+      setSyncing(false)
+    }
+  }
 
   const config = ENTITIES[entityKey]
 
@@ -177,18 +191,31 @@ export default function ReferenceDataTab() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-2">
-        {Object.entries(ENTITIES).map(([k, cfg]) => (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-2">
+          {Object.entries(ENTITIES).map(([k, cfg]) => (
+            <button
+              key={k}
+              onClick={() => setEntityKey(k)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                entityKey === k ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-700'
+              }`}
+            >
+              {cfg.label}
+            </button>
+          ))}
+        </div>
+
+        {entityKey === 'programs' && (
           <button
-            key={k}
-            onClick={() => setEntityKey(k)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-              entityKey === k ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-700'
-            }`}
+            type="button"
+            onClick={syncAllDeadlines}
+            disabled={syncing}
+            className="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
-            {cfg.label}
+            {syncing ? 'Syncing Live Deadlines...' : 'Sync All Deadlines Live'}
           </button>
-        ))}
+        )}
       </div>
 
       {message && (

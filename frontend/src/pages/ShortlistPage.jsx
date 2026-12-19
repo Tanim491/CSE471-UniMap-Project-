@@ -24,7 +24,21 @@ export default function ShortlistPage() {
   const [editingProgramId, setEditingProgramId] = useState(null)
   const [editForm, setEditForm] = useState({ status: 'interested', notes: '' })
   const [loading, setLoading] = useState(true)
+  const [syncing, setSyncing] = useState(false)
   const [notice, setNotice] = useState('')
+
+  const syncDeadlines = async () => {
+    setSyncing(true)
+    try {
+      const res = await api.post('/api/student/roadmap/sync-live-deadlines')
+      await loadData()
+      setNotice(
+        `Live deadline sync checked ${res.data.checked} shortlisted program(s) and updated ${res.data.updated} deadline(s) + roadmap dates.`
+      )
+    } finally {
+      setSyncing(false)
+    }
+  }
 
   const loadData = async () => {
     setLoading(true)
@@ -87,14 +101,25 @@ export default function ShortlistPage() {
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-neutral-950 text-white py-10 px-4">
       <div className="max-w-5xl mx-auto space-y-8">
-        {/* Title */}
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">
-            My Shortlist:
-          </h1>
-          <p className="text-sm text-neutral-400 mt-1">
-            Review your saved universities, update your status and private notes, and generate your personalized roadmap.
-          </p>
+        {/* Title + Live Deadline Sync */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-white">
+              My Shortlist:
+            </h1>
+            <p className="text-sm text-neutral-400 mt-1">
+              Review your saved universities, update your status and private notes, and generate your personalized roadmap.
+            </p>
+          </div>
+          {shortlists.length > 0 && (
+            <button
+              onClick={syncDeadlines}
+              disabled={syncing}
+              className="px-4 py-2 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-xs font-semibold text-neutral-100 cursor-pointer shrink-0 disabled:opacity-50"
+            >
+              {syncing ? 'Syncing Live Deadlines...' : 'Sync Live Deadlines'}
+            </button>
+          )}
         </div>
 
         {notice && (
@@ -128,23 +153,33 @@ export default function ShortlistPage() {
 
                 return (
                   <div key={item.id} className="flex flex-col space-y-3">
-                    {/* University Visual Frame */}
+                    {/* University Visual Frame (with live Wikipedia campus photo + Frankfurter BDT fees) */}
                     <div
                       className="rounded-xl overflow-hidden border-2 border-neutral-200/90 bg-white text-slate-900 shadow-lg"
                     >
                       <div
-                        className={`h-36 bg-gradient-to-br ${palette} p-4 flex flex-col justify-between text-white relative`}
+                        className={`h-36 bg-gradient-to-br ${palette} p-4 flex flex-col justify-between text-white relative overflow-hidden`}
                       >
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className="px-2 py-0.5 rounded bg-white/15 backdrop-blur-sm font-medium">
+                        {item.university_image_url && (
+                          <>
+                            <img
+                              src={item.university_image_url}
+                              alt={item.university_name}
+                              className="absolute inset-0 w-full h-full object-cover"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/30" />
+                          </>
+                        )}
+                        <div className="relative z-10 flex items-center justify-between text-[11px]">
+                          <span className="px-2 py-0.5 rounded bg-white/20 backdrop-blur-sm font-medium">
                             {item.country_name || 'University'}
                           </span>
-                          <span className="px-2 py-0.5 rounded bg-black/30 font-medium">
+                          <span className="px-2 py-0.5 rounded bg-black/45 font-medium">
                             {item.degree_level}
                           </span>
                         </div>
 
-                        <div>
+                        <div className="relative z-10">
                           <p className="text-base font-bold leading-snug line-clamp-2">
                             {item.university_name}
                           </p>
@@ -154,11 +189,31 @@ export default function ShortlistPage() {
                         </div>
                       </div>
 
-                      <div className="px-3.5 py-2.5 bg-slate-50 flex items-center justify-between text-[11px] text-slate-600 border-t border-slate-200">
-                        <span>Deadline: {item.deadline || 'TBA'}</span>
-                        <span className="font-semibold text-indigo-700">
-                          {doneCount}/{totalCount} tasks
-                        </span>
+                      <div className="px-3.5 py-2.5 bg-slate-50 space-y-1 text-[11px] text-slate-600 border-t border-slate-200">
+                        <div className="flex items-center justify-between">
+                          <span>Deadline: {item.deadline || 'TBA'}</span>
+                          <span className="font-semibold text-indigo-700">
+                            {doneCount}/{totalCount} tasks
+                          </span>
+                        </div>
+                        {item.tuition_fee !== null && item.tuition_fee !== undefined && (
+                          <div className="flex items-center justify-between text-[11px] text-slate-500">
+                            <span>
+                              Tuition: {item.tuition_fee} {item.currency}
+                              {item.tuition_fee_bdt ? ` (≈ ${Math.round(item.tuition_fee_bdt).toLocaleString()} BDT)` : ''}
+                            </span>
+                            {item.university_website && (
+                              <a
+                                href={item.university_website}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-indigo-600 hover:underline font-medium"
+                              >
+                                Website
+                              </a>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
 

@@ -9,8 +9,8 @@ import PartnerManagementTab from '../components/admin/PartnerManagementTab'
 const TABS = [
   { id: 'mentors', label: 'Mentor Approvals' },
   { id: 'partners', label: 'Partner Marketplace' },
-  { id: 'reference', label: 'Reference Data CRUD' },
-  { id: 'vault_rules', label: 'Vault Rules' },
+  { id: 'reference', label: 'Universities & Visa Data' },
+  { id: 'vault_rules', label: 'Document Vault Rules' },
   { id: 'moderation', label: 'Moderation Queues' },
   { id: 'logs', label: 'Change Logs & Audit' },
 ]
@@ -23,7 +23,7 @@ export default function AdminDashboard() {
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Admin Control Panel</h1>
         <p className="text-sm text-slate-500">
-          Approve mentors, maintain verified reference data, moderate community/policy queues, and audit student alerts.
+          Approve mentors, manage universities, programs, scholarships, costs &amp; visa rules, moderate community/policy queues, and audit student alerts.
         </p>
       </div>
 
