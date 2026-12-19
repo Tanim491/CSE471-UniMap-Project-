@@ -26,6 +26,7 @@ import PartnerDashboard from './pages/PartnerDashboard'
 import AdminDashboard from './pages/AdminDashboard'
 import SupervisorsPage from './pages/student/SupervisorsPage'
 import VisaGuidePage from './pages/student/VisaGuidePage'
+import ArrivalGuidePage from './pages/student/ArrivalGuidePage'
 
 
 export default function App() {
@@ -203,6 +204,14 @@ export default function App() {
             }
           />
 
+          <Route
+            path="/student/arrival"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <ArrivalGuidePage />
+              </ProtectedRoute>
+            }
+          />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

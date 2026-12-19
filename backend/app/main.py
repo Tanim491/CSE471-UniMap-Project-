@@ -4,9 +4,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.database import Base, SessionLocal, engine, ensure_all_columns
-from app.routers import auth, admin, student, mentorship, cost, recommendations, partner, marketplace, partner_admin, supervisors, visa_guide
+from app.routers import auth, admin, student, mentorship, cost, recommendations, partner, marketplace, partner_admin, supervisors, visa_guide, arrival
 # Import feature models before create_all so SQLAlchemy registers their tables.
 import app.models_visa_guide  # noqa: F401
+import app.models_arrival  # noqa: F401
 from app.services.roadmap_service import check_and_send_deadline_reminders
 
 # Create tables on startup (swap to Alembic migrations once schema stabilizes)
@@ -63,6 +64,7 @@ app.include_router(cost.router)
 app.include_router(recommendations.router)
 app.include_router(supervisors.router)
 app.include_router(visa_guide.router)
+app.include_router(arrival.router)
 
 
 @app.get("/api/health")
