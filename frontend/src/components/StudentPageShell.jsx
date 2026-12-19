@@ -15,6 +15,7 @@ const STUDENT_NAV_ITEMS = [
   { to: '/student/visa-guide', label: 'Visa Pathway Guide' },
   { to: '/student/arrival', label: 'Arrival Guide' },
   { to: '/student/jobs', label: 'Part-time Jobs' },
+  { to: '/student/housing', label: 'Housing & Commute' },
 ]
 
 export default function StudentPageShell({ title, subtitle, actions, children }) {

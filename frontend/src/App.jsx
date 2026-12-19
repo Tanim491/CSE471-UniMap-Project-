@@ -28,6 +28,7 @@ import SupervisorsPage from './pages/student/SupervisorsPage'
 import VisaGuidePage from './pages/student/VisaGuidePage'
 import ArrivalGuidePage from './pages/student/ArrivalGuidePage'
 import JobsPage from './pages/student/JobsPage'
+import HousingPage from './pages/student/HousingPage'
 
 
 export default function App() {
@@ -219,6 +220,15 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['student']}>
                 <JobsPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/student/housing"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <HousingPage />
               </ProtectedRoute>
             }
           />
