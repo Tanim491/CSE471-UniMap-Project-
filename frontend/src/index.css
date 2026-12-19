@@ -1,1 +1,174 @@
 @import "tailwindcss";
+
+/* =========================================================
+   Unimap design tokens (taken from the Figma frames)
+   brand purple #6C4CF1 · page #F7F5FF · ink #16162A
+   The indigo scale is mapped to the brand purple, so every page
+   that already uses indigo-* classes gets the Figma colour.
+   ========================================================= */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+
+  --color-brand-50: #f3f0ff;
+  --color-brand-100: #ebe5ff;
+  --color-brand-200: #d8ceff;
+  --color-brand-300: #bba8fc;
+  --color-brand-400: #9a7cf8;
+  --color-brand-500: #7f5bf4;
+  --color-brand-600: #6c4cf1;
+  --color-brand-700: #5a3ad8;
+  --color-brand-800: #4a30b0;
+  --color-brand-900: #3d2a8c;
+  --color-brand-950: #24185a;
+
+  --color-indigo-50: #f3f0ff;
+  --color-indigo-100: #ebe5ff;
+  --color-indigo-200: #d8ceff;
+  --color-indigo-300: #bba8fc;
+  --color-indigo-400: #9a7cf8;
+  --color-indigo-500: #7f5bf4;
+  --color-indigo-600: #6c4cf1;
+  --color-indigo-700: #5a3ad8;
+  --color-indigo-800: #4a30b0;
+  --color-indigo-900: #3d2a8c;
+  --color-indigo-950: #24185a;
+
+  --color-page: #f7f5ff;
+  --color-ink: #16162a;
+  --color-mint: #22b8a0;
+}
+
+html,
+body {
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Cards: white, soft border, rounded 16px, gentle shadow (Figma style) */
+@utility card {
+  background: #fff;
+  border: 1px solid #ebe8f5;
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgb(22 22 42 / 0.04), 0 4px 16px rgb(22 22 42 / 0.03);
+}
+
+/* Small rounded tag, e.g. "QS #28", "English" */
+@utility tag {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  border: 1px solid #ebe8f5;
+  background: #f7f6fb;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #2d2b45;
+}
+
+/* Section label, e.g. "COUNTRY", "REAL NET COST (EST.)" */
+@utility eyebrow {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #8a87a3;
+}
+
+/* Toggle switch (Scholarship available, Part-time work, Show differences only) */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 38px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.switch span {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: #e3e0ee;
+  transition: background 0.15s;
+  cursor: pointer;
+}
+.switch span::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transition: transform 0.15s;
+}
+.switch input:checked + span {
+  background: var(--color-brand-600);
+}
+.switch input:checked + span::before {
+  transform: translateX(16px);
+}
+
+/* ---------- Leaflet tweaks shared by both maps ---------- */
+.leaflet-container {
+  font-family: var(--font-sans);
+}
+.um-pin,
+.um-cluster,
+.gm-pin {
+  background: transparent;
+  border: none;
+}
+.um-popup .leaflet-popup-content-wrapper {
+  border-radius: 14px;
+  padding: 0;
+  box-shadow: 0 10px 30px rgb(22 22 42 / 0.18);
+}
+.um-popup .leaflet-popup-content {
+  margin: 0;
+  width: 300px !important;
+}
+.um-popup .leaflet-popup-close-button {
+  display: none;
+}
+
+/* Google-Maps-style tooltip label next to a pin */
+.gm-label.leaflet-tooltip {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0 0 0 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #b3261e;
+  text-shadow:
+    -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff,
+    0 0 3px #fff;
+}
+.gm-label.leaflet-tooltip::before {
+  display: none;
+}
+.gm-scale .leaflet-control-scale-line {
+  background: rgb(255 255 255 / 0.8);
+  border-color: #5f6368;
+  color: #3c4043;
+  font-size: 10px;
+}
+
+/* "Download PDF" on the breakdown page uses the browser's print dialog */
+@media print {
+  nav {
+    display: none !important;
+  }
+  .card {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+}
