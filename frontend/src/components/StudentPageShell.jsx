@@ -12,6 +12,8 @@ const STUDENT_NAV_ITEMS = [
   { to: '/student/programs', label: 'Program Search' },
   { to: '/student/shortlist', label: 'Shortlist & Alerts' },
   { to: '/student/supervisors', label: 'Find Supervisors' },
+  { to: '/student/visa-guide', label: 'Visa Pathway Guide' },
+  { to: '/student/arrival', label: 'Arrival Guide' },
 ]
 
 export default function StudentPageShell({ title, subtitle, actions, children }) {
